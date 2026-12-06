@@ -675,10 +675,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </div>
 
+            {/* Optional Setup Notice */}
+            <div className="max-w-4xl mx-auto mb-10 rounded-2xl bg-amber-50/90 border border-amber-300/80 p-5 sm:p-6 shadow-sm flex items-start gap-3.5">
+              <div className="w-9 h-9 rounded-xl bg-amber-100 border border-amber-300 text-amber-800 flex items-center justify-center shrink-0 mt-0.5">
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-200/70 text-amber-950 text-[10px] font-bold uppercase tracking-wider">
+                  Optional Step
+                </span>
+                <p className="prose-pretty text-sm sm:text-base text-stone-800 leading-relaxed">
+                  You can use Original Thinking to create posts, image carousels for X, and PDF carousels for LinkedIn without logging in. However, if you wish to save your posts or create shareable links, log in with GitHub and follow the simple steps below—your content always stays in your own repos.
+                </p>
+              </div>
+            </div>
+
             {/* 5-Step Setup Guide */}
             <div className="max-w-3xl mx-auto text-center mb-10">
               <p className="text-xs sm:text-sm font-bold text-teal-800 uppercase tracking-widest mb-2">
-                How to set it up
+                How to set up GitHub integration (optional)
               </p>
               <h3 className="heading-balance text-2xl sm:text-4xl font-extrabold text-stone-900 tracking-tight">
                 Ready in five quick steps.
