@@ -134,6 +134,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [scrolled, setScrolled] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeWorkflowIdx, setActiveWorkflowIdx] = useState(0);
+  const [isGithubStepsOpen, setIsGithubStepsOpen] = useState(false);
   const [openFaqId, setOpenFaqId] = useState<string | null>('try-without-login');
 
   useEffect(() => {
@@ -675,87 +676,147 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </div>
 
-            {/* Optional Setup Notice */}
-            <div className="max-w-4xl mx-auto mb-10 rounded-2xl bg-amber-50/90 border border-amber-300/80 p-5 sm:p-6 shadow-sm flex items-start gap-3.5">
-              <div className="w-9 h-9 rounded-xl bg-amber-100 border border-amber-300 text-amber-800 flex items-center justify-center shrink-0 mt-0.5">
-                <Sparkles className="w-4 h-4" aria-hidden="true" />
-              </div>
-              <div className="space-y-1.5">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-200/70 text-amber-950 text-[10px] font-bold uppercase tracking-wider">
-                  Optional Step
-                </span>
-                <p className="prose-pretty text-sm sm:text-base text-stone-800 leading-relaxed">
-                  You can use Original Thinking to create posts, image carousels for X, and PDF carousels for LinkedIn without logging in. However, if you wish to save your posts or create shareable links, log in with GitHub and follow the simple steps below—your content always stays in your own repos.
-                </p>
-              </div>
-            </div>
+            {/* Unified Collapsible GitHub Integration Container (Contrasting Card) */}
+            <div className="max-w-4xl mx-auto rounded-3xl bg-white border border-stone-200/90 shadow-lg overflow-hidden">
+              {/* Top Contrast Accent Bar */}
+              <div className="h-1.5 bg-gradient-to-r from-teal-700 via-teal-600 to-amber-500" aria-hidden="true" />
 
-            {/* 5-Step Setup Guide */}
-            <div className="max-w-3xl mx-auto text-center mb-10">
-              <p className="text-xs sm:text-sm font-bold text-teal-800 uppercase tracking-widest mb-2">
-                How to set up GitHub integration (optional)
-              </p>
-              <h3 className="heading-balance text-2xl sm:text-4xl font-extrabold text-stone-900 tracking-tight">
-                Ready in five quick steps.
-              </h3>
-            </div>
-
-            <ol className="max-w-4xl mx-auto space-y-3.5">
-              {GITHUB_SETUP_STEPS.map((step) => {
-                const IconComponent = step.icon;
-                return (
-                  <li
-                    key={step.number}
-                    className="bg-[#FCFBF8] rounded-2xl border border-stone-200 p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
-                    <div className="flex items-start gap-4">
-                      <div className="w-10 h-10 rounded-xl bg-teal-700 text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-sm">
-                        {step.number}
+              {/* Always-Visible Notice Header with Fold / Expand Toggle */}
+              <div className="p-6 sm:p-8 bg-white">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                  <div className="flex items-start gap-4">
+                    <div className="w-11 h-11 rounded-2xl bg-stone-900 text-white flex items-center justify-center shrink-0 shadow-sm ring-1 ring-stone-800 mt-0.5">
+                      <GithubIcon className="w-5 h-5" />
+                    </div>
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-lg sm:text-xl font-extrabold text-stone-900 tracking-tight">
+                          GitHub Integration
+                        </h3>
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300/80 text-amber-950 text-[10px] font-bold uppercase tracking-wider">
+                          Optional Step
+                        </span>
                       </div>
-                      <div className="space-y-1">
-                        <h4 className="text-base font-bold text-stone-900 flex items-center gap-2">
-                          <IconComponent className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
-                          <span>{step.title}</span>
-                        </h4>
-                        <p className="prose-pretty text-sm text-stone-600 leading-relaxed max-w-[60ch]">
-                          {step.description}
-                        </p>
+
+                      <p className="prose-pretty text-sm sm:text-[15px] text-stone-700 leading-relaxed max-w-[62ch]">
+                        You can use Original Thinking to create posts, image carousels for X, and PDF carousels for LinkedIn without logging in. However, if you wish to save your posts or create shareable links, log in with GitHub and follow the simple steps below—your content always stays in your own repos.
+                      </p>
+
+                      <div className="pt-1 flex flex-wrap items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setIsGithubStepsOpen((prev) => !prev)}
+                          aria-expanded={isGithubStepsOpen}
+                          aria-controls="github-setup-steps-panel"
+                          className={`min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition inline-flex items-center gap-2 ${
+                            isGithubStepsOpen
+                              ? 'bg-[#F4F1EA] border-stone-300 text-stone-900 hover:bg-stone-200/70'
+                              : 'bg-teal-50 border-teal-300 text-teal-900 hover:bg-teal-100/80 shadow-sm'
+                          }`}
+                        >
+                          <span>
+                            {isGithubStepsOpen
+                              ? 'Hide 5-step GitHub setup'
+                              : 'How to set up GitHub integration (5 steps)'}
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-teal-700 transition-transform duration-200 ${
+                              isGithubStepsOpen ? 'rotate-180' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+
+                        {!isGithubStepsOpen && (
+                          <button
+                            type="button"
+                            onClick={githubUser ? onEnterStudio : onLoginWithGitHub}
+                            className="min-h-[40px] px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs sm:text-sm font-semibold transition inline-flex items-center gap-2 shadow-sm"
+                          >
+                            <GithubIcon className="w-4 h-4" />
+                            <span>{githubUser ? 'Open Studio with GitHub' : 'Login with GitHub'}</span>
+                          </button>
+                        )}
                       </div>
                     </div>
+                  </div>
+                </div>
+              </div>
 
-                    {step.ctaHref && step.ctaLabel && (
-                      <a
-                        href={step.ctaHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="min-h-[40px] px-4 py-2 rounded-xl bg-white hover:bg-teal-50 border border-stone-300 hover:border-teal-300 text-xs sm:text-sm font-semibold text-stone-800 hover:text-teal-800 transition inline-flex items-center justify-center gap-1.5 shrink-0"
-                      >
-                        <span>{step.ctaLabel}</span>
-                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                      </a>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
+              {/* Expandable 5-Step Setup Panel */}
+              {isGithubStepsOpen && (
+                <div
+                  id="github-setup-steps-panel"
+                  className="border-t border-stone-200 bg-[#FAF7F0] p-6 sm:p-8 space-y-6"
+                >
+                  <div className="text-center space-y-1.5">
+                    <p className="text-xs font-bold text-teal-800 uppercase tracking-widest">
+                      How to set up GitHub integration (optional)
+                    </p>
+                    <h4 className="heading-balance text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
+                      Ready in five quick steps.
+                    </h4>
+                  </div>
 
-            <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={githubUser ? onEnterStudio : onLoginWithGitHub}
-                className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold shadow-sm transition inline-flex items-center justify-center gap-2"
-              >
-                <GithubIcon className="w-4 h-4" />
-                <span>{githubUser ? 'Open Studio with GitHub' : 'Paste PAT & Login with GitHub'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={onEnterStudio}
-                className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 text-sm font-semibold transition inline-flex items-center justify-center gap-2"
-              >
-                <span>Switch to Studio first</span>
-                <ArrowRight className="w-4 h-4 text-teal-700" aria-hidden="true" />
-              </button>
+                  <ol className="space-y-3">
+                    {GITHUB_SETUP_STEPS.map((step) => {
+                      const IconComponent = step.icon;
+                      return (
+                        <li
+                          key={step.number}
+                          className="bg-white rounded-2xl border border-stone-200 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                        >
+                          <div className="flex items-start gap-3.5">
+                            <div className="w-9 h-9 rounded-xl bg-teal-700 text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-sm">
+                              {step.number}
+                            </div>
+                            <div className="space-y-1">
+                              <h5 className="text-sm sm:text-base font-bold text-stone-900 flex items-center gap-2">
+                                <IconComponent className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
+                                <span>{step.title}</span>
+                              </h5>
+                              <p className="prose-pretty text-xs sm:text-sm text-stone-600 leading-relaxed max-w-[60ch]">
+                                {step.description}
+                              </p>
+                            </div>
+                          </div>
+
+                          {step.ctaHref && step.ctaLabel && (
+                            <a
+                              href={step.ctaHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="min-h-[38px] px-3.5 py-2 rounded-xl bg-[#FCFBF8] hover:bg-teal-50 border border-stone-300 hover:border-teal-300 text-xs font-semibold text-stone-800 hover:text-teal-800 transition inline-flex items-center justify-center gap-1.5 shrink-0"
+                            >
+                              <span>{step.ctaLabel}</span>
+                              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                            </a>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ol>
+
+                  <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={githubUser ? onEnterStudio : onLoginWithGitHub}
+                      className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold shadow-sm transition inline-flex items-center justify-center gap-2"
+                    >
+                      <GithubIcon className="w-4 h-4" />
+                      <span>{githubUser ? 'Open Studio with GitHub' : 'Paste PAT & Login with GitHub'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onEnterStudio}
+                      className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 text-sm font-semibold transition inline-flex items-center justify-center gap-2"
+                    >
+                      <span>Switch to Studio first</span>
+                      <ArrowRight className="w-4 h-4 text-teal-700" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </section>
