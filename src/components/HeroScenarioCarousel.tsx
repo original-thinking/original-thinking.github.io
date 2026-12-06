@@ -95,9 +95,9 @@ export const HeroScenarioCarousel: React.FC<HeroScenarioCarouselProps> = ({ onEn
       onMouseLeave={() => setIsHovering(false)}
       className="w-full max-w-5xl rounded-3xl bg-[#F3EFE6] border border-stone-200 shadow-xl overflow-hidden text-left"
     >
-      {/* Carousel Navigation & Scenario Pill Strip */}
+      {/* Carousel Navigation & Scenario Pill Strip (consistent across all slides) */}
       <div className="px-3.5 sm:px-6 pt-3 pb-2.5 bg-[#EAE4D7] border-b border-stone-200/90 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 min-w-0">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-xs font-mono text-stone-700 shrink-0">
               <Layers className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
@@ -109,61 +109,6 @@ export const HeroScenarioCarousel: React.FC<HeroScenarioCarouselProps> = ({ onEn
           </div>
 
           <div className="flex items-center gap-2 shrink-0 ml-auto">
-            {/* Keep internal Dual-Pane sub-toggle when on Scenario 1 */}
-            {activeScenario.id === 'dual-pane' && (
-              <div
-                role="group"
-                aria-label="Preview layer selector"
-                className="hidden sm:inline-flex items-center gap-1 p-0.5 rounded-xl bg-white/85 border border-stone-200"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUserInteracted(true);
-                    setPreviewMode('split');
-                  }}
-                  aria-pressed={previewMode === 'split'}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
-                    previewMode === 'split'
-                      ? 'bg-stone-900 text-white shadow-sm'
-                      : 'text-stone-600 hover:text-stone-900'
-                  }`}
-                >
-                  Side-by-Side
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUserInteracted(true);
-                    setPreviewMode('polished');
-                  }}
-                  aria-pressed={previewMode === 'polished'}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
-                    previewMode === 'polished'
-                      ? 'bg-teal-700 text-white shadow-sm'
-                      : 'text-stone-600 hover:text-stone-900'
-                  }`}
-                >
-                  Left: AI Polished
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUserInteracted(true);
-                    setPreviewMode('raw');
-                  }}
-                  aria-pressed={previewMode === 'raw'}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
-                    previewMode === 'raw'
-                      ? 'bg-amber-500 text-stone-950 shadow-sm'
-                      : 'text-stone-600 hover:text-stone-900'
-                  }`}
-                >
-                  Right: Human Thinking
-                </button>
-              </div>
-            )}
-
             {/* Carousel Step Controls */}
             <div className="inline-flex items-center gap-1 bg-white/85 border border-stone-200 rounded-xl p-0.5">
               <button
@@ -189,7 +134,7 @@ export const HeroScenarioCarousel: React.FC<HeroScenarioCarouselProps> = ({ onEn
           </div>
         </div>
 
-        {/* Horizontal 7-Scenario Selector Strip */}
+        {/* Horizontal 5-Scenario Selector Strip */}
         <div
           role="tablist"
           aria-label="Showcase scenarios"
@@ -224,29 +169,61 @@ export const HeroScenarioCarousel: React.FC<HeroScenarioCarouselProps> = ({ onEn
         {/* 1. EXISTING DUAL-PANE STUDIO */}
         {activeScenario.id === 'dual-pane' && (
           <div className="space-y-3">
-            {/* Mobile-only layer switch */}
-            <div className="flex sm:hidden items-center justify-center gap-1 p-1 rounded-xl bg-white/80 border border-stone-200">
-              {(['split', 'polished', 'raw'] as const).map((mode) => (
+            {/* Layer selector placed cleanly below the showcase scenarios ribbon */}
+            <div className="flex justify-center sm:justify-end">
+              <div
+                role="group"
+                aria-label="Preview layer selector"
+                className="inline-flex items-center gap-1 p-1 rounded-xl bg-white/85 border border-stone-200 w-full sm:w-auto"
+              >
                 <button
-                  key={mode}
                   type="button"
                   onClick={() => {
                     setUserInteracted(true);
-                    setPreviewMode(mode);
+                    setPreviewMode('split');
                   }}
-                  className={`flex-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition ${
-                    previewMode === mode
-                      ? mode === 'polished'
-                        ? 'bg-teal-700 text-white'
-                        : mode === 'raw'
-                        ? 'bg-amber-500 text-stone-950'
-                        : 'bg-stone-900 text-white'
-                      : 'text-stone-600'
+                  aria-pressed={previewMode === 'split'}
+                  className={`flex-1 sm:flex-initial px-2.5 sm:px-3 py-1 rounded-lg text-[11px] font-semibold transition whitespace-nowrap ${
+                    previewMode === 'split'
+                      ? 'bg-stone-900 text-white shadow-sm'
+                      : 'text-stone-600 hover:text-stone-900'
                   }`}
                 >
-                  {mode === 'split' ? 'Both' : mode === 'polished' ? 'Polished' : 'Raw'}
+                  Side-by-Side
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserInteracted(true);
+                    setPreviewMode('polished');
+                  }}
+                  aria-pressed={previewMode === 'polished'}
+                  className={`flex-1 sm:flex-initial px-2.5 sm:px-3 py-1 rounded-lg text-[11px] font-semibold transition whitespace-nowrap ${
+                    previewMode === 'polished'
+                      ? 'bg-teal-700 text-white shadow-sm'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  <span className="sm:hidden">Left Pane</span>
+                  <span className="hidden sm:inline">Left: AI Polished</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserInteracted(true);
+                    setPreviewMode('raw');
+                  }}
+                  aria-pressed={previewMode === 'raw'}
+                  className={`flex-1 sm:flex-initial px-2.5 sm:px-3 py-1 rounded-lg text-[11px] font-semibold transition whitespace-nowrap ${
+                    previewMode === 'raw'
+                      ? 'bg-amber-500 text-stone-950 shadow-sm'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  <span className="sm:hidden">Right Pane</span>
+                  <span className="hidden sm:inline">Right: Human Thinking</span>
+                </button>
+              </div>
             </div>
 
             <div
