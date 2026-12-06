@@ -1,4 +1,20 @@
 import { PostData, ArtifactRecord, SocialPublishRecord, GitCommitRecord } from '../types';
+import {
+  PostUrlErrorKind,
+  isValidGitHubOwner,
+  isValidGitHubRepo,
+  isValidPostSlug,
+  isValidGitHubBranch,
+} from '../utils/urlRouting';
+
+export class PublicPostFetchError extends Error {
+  kind: PostUrlErrorKind;
+  constructor(kind: PostUrlErrorKind, message: string) {
+    super(message);
+    this.name = 'PublicPostFetchError';
+    this.kind = kind;
+  }
+}
 
 export interface GitHubUser {
   login: string;
@@ -745,13 +761,29 @@ export async function fetchPublicPostFromGitHub(
   branch: string;
   githubUrl: string;
 }> {
-  const cleanSlug = postSlug.replace(/\.md$/, '');
-  const encodedOwner = encodeURIComponent(owner);
-  const encodedRepo = encodeURIComponent(repo);
+  const cleanOwner = owner.trim();
+  const cleanRepo = repo.trim();
+  const cleanSlug = postSlug.replace(/\.md$/i, '').trim();
+  const cleanBranch = preferredBranch?.trim() || undefined;
+
+  if (
+    !isValidGitHubOwner(cleanOwner) ||
+    !isValidGitHubRepo(cleanRepo) ||
+    !isValidPostSlug(cleanSlug) ||
+    (cleanBranch && !isValidGitHubBranch(cleanBranch))
+  ) {
+    throw new PublicPostFetchError(
+      'invalid-url',
+      'This post URL contains invalid or missing repository/post parameters.'
+    );
+  }
+
+  const encodedOwner = encodeURIComponent(cleanOwner);
+  const encodedRepo = encodeURIComponent(cleanRepo);
   const encodedSlug = encodeURIComponent(cleanSlug);
 
-  const candidateBranches = preferredBranch
-    ? [preferredBranch, 'main', 'master'].filter((b, i, arr) => arr.indexOf(b) === i)
+  const candidateBranches = cleanBranch
+    ? [cleanBranch, 'main', 'master'].filter((b, i, arr) => arr.indexOf(b) === i)
     : ['main', 'master'];
 
   // 1. Try raw.githubusercontent.com first (CORS enabled, no rate limit)
@@ -761,48 +793,104 @@ export async function fetchPublicPostFromGitHub(
       const res = await fetch(rawUrl);
       if (res.ok) {
         const markdown = await res.text();
+        if (!markdown.trim()) {
+          throw new PublicPostFetchError(
+            'corrupted',
+            `Post "${cleanSlug}" in "${cleanOwner}/${cleanRepo}" is empty or corrupted.`
+          );
+        }
         const post = parseMarkdownToPost(markdown, cleanSlug);
+        if (!post.polishedContent.trim() && !post.rawContent.trim()) {
+          throw new PublicPostFetchError(
+            'corrupted',
+            `Post "${cleanSlug}" in "${cleanOwner}/${cleanRepo}" does not contain readable post content.`
+          );
+        }
         return {
           post,
           branch,
           githubUrl: `https://github.com/${encodedOwner}/${encodedRepo}/blob/${encodeURIComponent(branch)}/posts/${encodedSlug}.md`,
         };
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof PublicPostFetchError) {
+        throw err;
+      }
       // Continue to next branch or API fallback
     }
   }
 
   // 2. Fallback to unauthenticated GitHub REST API (automatically resolves custom default branches)
-  const apiRes = await fetch(
-    `${GITHUB_API}/repos/${encodedOwner}/${encodedRepo}/contents/posts/${encodedSlug}.md`,
-    {
-      headers: {
-        Accept: 'application/vnd.github+json',
-      },
-    }
-  );
-
-  if (apiRes.status === 404) {
-    throw new Error(
-      `Post "${cleanSlug}" could not be found in "${owner}/${repo}". Ensure the repository is public and the post has not been renamed or deleted.`
+  let apiRes: Response;
+  try {
+    apiRes = await fetch(
+      `${GITHUB_API}/repos/${encodedOwner}/${encodedRepo}/contents/posts/${encodedSlug}.md`,
+      {
+        headers: {
+          Accept: 'application/vnd.github+json',
+        },
+      }
+    );
+  } catch {
+    throw new PublicPostFetchError(
+      'network',
+      'Unable to reach GitHub to load this post. Please check your internet connection and try again.'
     );
   }
 
-  if (apiRes.status === 403) {
-    throw new Error(
+  if (apiRes.status === 404) {
+    throw new PublicPostFetchError(
+      'not-found',
+      `Post "${cleanSlug}" could not be found in "${cleanOwner}/${cleanRepo}". Verify the URL is accurate, the repository is public, and the post has not been deleted.`
+    );
+  }
+
+  if (apiRes.status === 400 || apiRes.status === 422) {
+    throw new PublicPostFetchError(
+      'invalid-url',
+      'This post URL references an invalid GitHub repository or file path.'
+    );
+  }
+
+  if (apiRes.status === 403 || apiRes.status === 429) {
+    throw new PublicPostFetchError(
+      'rate-limit',
       'GitHub public API rate limit reached for this network. Please retry in a few minutes.'
     );
   }
 
   if (!apiRes.ok) {
-    throw new Error(`Failed to load public post (${apiRes.status}): ${apiRes.statusText}`);
+    throw new PublicPostFetchError(
+      'network',
+      `Failed to load public post (${apiRes.status}): ${apiRes.statusText || 'Unexpected error'}`
+    );
   }
 
   const fileData = await apiRes.json();
+  if (!fileData || Array.isArray(fileData) || typeof fileData.content !== 'string') {
+    throw new PublicPostFetchError(
+      'corrupted',
+      `The path for "${cleanSlug}" in "${cleanOwner}/${cleanRepo}" is not a valid post file.`
+    );
+  }
+
   const decodedContent = fromBase64Utf8(fileData.content);
+  if (!decodedContent.trim()) {
+    throw new PublicPostFetchError(
+      'corrupted',
+      `Post "${cleanSlug}" in "${cleanOwner}/${cleanRepo}" is empty or corrupted.`
+    );
+  }
+
   const post = parseMarkdownToPost(decodedContent, cleanSlug);
-  const fallbackBranch = preferredBranch || 'main';
+  if (!post.polishedContent.trim() && !post.rawContent.trim()) {
+    throw new PublicPostFetchError(
+      'corrupted',
+      `Post "${cleanSlug}" in "${cleanOwner}/${cleanRepo}" does not contain readable post content.`
+    );
+  }
+
+  const fallbackBranch = cleanBranch || 'main';
 
   return {
     post,

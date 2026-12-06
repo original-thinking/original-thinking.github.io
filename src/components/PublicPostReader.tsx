@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
   Sparkles, Brain, ExternalLink, Copy, Check, Loader2,
-  AlertCircle, ArrowRight, Layers, Calendar, Clock, Edit3
+  ArrowRight, Layers, Calendar, Clock, Edit3
 } from 'lucide-react';
 import { PostData } from '../types';
-import { fetchPublicPostFromGitHub } from '../services/githubStorage';
+import { fetchPublicPostFromGitHub, PublicPostFetchError } from '../services/githubStorage';
+import { PostUrlErrorKind } from '../utils/urlRouting';
+import { PostErrorScreen } from './PostErrorScreen';
 
 interface PublicPostReaderProps {
   owner: string;
@@ -12,6 +14,7 @@ interface PublicPostReaderProps {
   postSlug: string;
   branch?: string;
   onExitToStudio: (loadedPost?: PostData) => void;
+  onGoHome: () => void;
 }
 
 export const PublicPostReader: React.FC<PublicPostReaderProps> = ({
@@ -20,11 +23,14 @@ export const PublicPostReader: React.FC<PublicPostReaderProps> = ({
   postSlug,
   branch,
   onExitToStudio,
+  onGoHome,
 }) => {
   const [post, setPost] = useState<PostData | null>(null);
   const [githubUrl, setGithubUrl] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [errorKind, setErrorKind] = useState<PostUrlErrorKind>('not-found');
+  const [retryCounter, setRetryCounter] = useState(0);
   const [viewMode, setViewMode] = useState<'polished' | 'raw' | 'split'>('polished');
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -32,6 +38,7 @@ export const PublicPostReader: React.FC<PublicPostReaderProps> = ({
     let cancelled = false;
     setLoading(true);
     setError('');
+    setPost(null);
 
     fetchPublicPostFromGitHub(owner, repo, postSlug, branch)
       .then((res) => {
@@ -39,9 +46,15 @@ export const PublicPostReader: React.FC<PublicPostReaderProps> = ({
         setPost(res.post);
         setGithubUrl(res.githubUrl);
       })
-      .catch((err: any) => {
+      .catch((err: unknown) => {
         if (cancelled) return;
-        setError(err.message || 'Unable to load this public post.');
+        if (err instanceof PublicPostFetchError) {
+          setErrorKind(err.kind);
+          setError(err.message);
+        } else {
+          setErrorKind('not-found');
+          setError(err instanceof Error ? err.message : 'Unable to load this public post.');
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -50,7 +63,7 @@ export const PublicPostReader: React.FC<PublicPostReaderProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [owner, repo, postSlug, branch]);
+  }, [owner, repo, postSlug, branch, retryCounter]);
 
   // Keyboard shortcut: press T to toggle between Polished and Raw Thinking
   useEffect(() => {
@@ -81,6 +94,23 @@ export const PublicPostReader: React.FC<PublicPostReaderProps> = ({
       day: 'numeric',
     });
   };
+
+  if (!loading && error) {
+    return (
+      <PostErrorScreen
+        kind={errorKind}
+        message={error}
+        requestedUrl={`${window.location.pathname}${window.location.search}`}
+        owner={owner}
+        repo={repo}
+        postSlug={postSlug}
+        branch={branch}
+        onRetry={() => setRetryCounter((c) => c + 1)}
+        onGoHome={onGoHome}
+        onOpenStudio={() => onExitToStudio()}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#FCFBF8] text-stone-900 flex flex-col font-sans">
@@ -130,22 +160,6 @@ export const PublicPostReader: React.FC<PublicPostReaderProps> = ({
           <div className="py-24 flex flex-col items-center justify-center gap-3 text-stone-600 text-sm">
             <Loader2 className="w-7 h-7 animate-spin text-teal-700" aria-hidden="true" />
             <span>Loading dual-layer post from GitHub...</span>
-          </div>
-        ) : error ? (
-          <div className="max-w-xl mx-auto p-6 rounded-2xl bg-white border border-red-200 text-center space-y-4 shadow-sm">
-            <AlertCircle className="w-10 h-10 text-red-600 mx-auto" aria-hidden="true" />
-            <div className="space-y-1.5">
-              <h2 className="text-base font-bold text-stone-900">Post Unavailable</h2>
-              <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">{error}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onExitToStudio()}
-              className="min-h-[38px] px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
-            >
-              <span>Go to Original Thinking Studio</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
           </div>
         ) : post ? (
           <article className="space-y-5">
