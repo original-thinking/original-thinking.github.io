@@ -565,6 +565,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                           {(Object.keys(CAROUSEL_THEMES) as CarouselThemeId[]).map((themeKey) => {
                             const t = CAROUSEL_THEMES[themeKey];
                             const isSelected = carouselStyle.themeId === themeKey;
+                            const primaryDot =
+                              themeKey === 'framed'
+                                ? carouselStyle.frameSurface === 'light'
+                                  ? '#FFFFFF'
+                                  : '#09090B'
+                                : t.swatchPrimary;
                             const secondaryDot =
                               themeKey === 'framed'
                                 ? resolveFrameBorderColors(carouselStyle).start
@@ -583,8 +589,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                               >
                                 <span className="inline-flex items-center -space-x-1 shrink-0" aria-hidden="true">
                                   <span
-                                    className="w-2.5 h-2.5 rounded-full border border-white/80"
-                                    style={{ backgroundColor: t.swatchPrimary }}
+                                    className="w-2.5 h-2.5 rounded-full border border-stone-300/80"
+                                    style={{ backgroundColor: primaryDot }}
                                   />
                                   <span
                                     className="w-2.5 h-2.5 rounded-full border border-white/80"
@@ -598,13 +604,31 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         </div>
                       </div>
 
-                      {/* Row 1b: Customizable Padded Border Color (shown for Padded Frame theme) */}
+                      {/* Row 1b: Card Surface (Dark / Light) + Padded Border Color */}
                       {carouselStyle.themeId === 'framed' && (
                         <div className="flex items-center gap-2">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 w-12 shrink-0">
                             Border
                           </span>
                           <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap min-w-0 flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
+                            {/* Dark / Light Card Surface Switch */}
+                            <div className="inline-flex p-0.5 rounded-lg bg-[#F4F1EA] border border-stone-200 shrink-0">
+                              {(['dark', 'light'] as const).map((surface) => (
+                                <button
+                                  key={surface}
+                                  type="button"
+                                  onClick={() => updateCarouselStyle({ frameSurface: surface })}
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize transition whitespace-nowrap ${
+                                    carouselStyle.frameSurface === surface
+                                      ? 'bg-white text-stone-900 shadow-sm'
+                                      : 'text-stone-600 hover:text-stone-900'
+                                  }`}
+                                >
+                                  {surface}
+                                </button>
+                              ))}
+                            </div>
+
                             {(
                               Object.keys(FRAME_BORDER_PRESETS) as Array<
                                 Exclude<FrameBorderColorId, 'custom'>

@@ -61,10 +61,13 @@ export const FRAME_BORDER_PRESETS: Record<Exclude<FrameBorderColorId, 'custom'>,
   },
 };
 
+export type FrameSurfaceMode = 'dark' | 'light';
+
 export interface CarouselStyleOptions {
   themeId: CarouselThemeId;
   frameBorderColorId: FrameBorderColorId;
   customFrameColor: string;
+  frameSurface: FrameSurfaceMode;
   backgroundTexture: CarouselBackgroundTexture;
   showAuthorHeader: boolean;
   showTitle: boolean;
@@ -82,6 +85,7 @@ export const DEFAULT_CAROUSEL_STYLE: CarouselStyleOptions = {
   themeId: 'editorial',
   frameBorderColorId: 'sky',
   customFrameColor: '#38BDF8',
+  frameSurface: 'dark',
   backgroundTexture: 'dots',
   showAuthorHeader: true,
   showTitle: true,
@@ -1556,6 +1560,84 @@ async function renderFramedCarouselSlides(
 
   const totalSlides = polishedPages.length + rawPages.length;
   const slides: CarouselSlide[] = [];
+  const isLightFrame = style.frameSurface === 'light';
+  const lightReadableAccent = isBrightHex(frameColors.end)
+    ? shiftHexColor(frameColors.end, -55)
+    : frameColors.end;
+
+  const ui = isLightFrame
+    ? {
+        cardShadowColor: 'rgba(15, 23, 42, 0.28)',
+        cardBorder: 'rgba(255, 255, 255, 0.9)',
+        switchBg: '#F4F1EA',
+        switchBorder: '#E7E2D8',
+        switchInactive: '#57534E',
+        counterBg: '#E7E2D8',
+        counterText: '#292524',
+        polishedCardBg: '#FFFFFF',
+        polishedTitle: '#1C1917',
+        polishedHandle: '#78716C',
+        polishedHeadline: '#57534E',
+        polishedDivider: '#E7E2D8',
+        polishedBody: '#292524',
+        polishedHeading: lightReadableAccent,
+        polishedCodeBg: '#F4F1EA',
+        polishedCodeText: '#9A3412',
+        polishedTags: lightReadableAccent,
+        footerDivider: '#E7E2D8',
+        footerLabel: '#57534E',
+        rawCardBg: '#FBF7EC',
+        rawBadgeBg: '#FEF3C7',
+        rawBadgeBorder: '#FCD34D',
+        rawBadgeText: '#92400E',
+        rawHeaderTitle: '#451A03',
+        rawHeaderSub: 'rgba(120, 53, 15, 0.78)',
+        rawDivider: '#FDE68A',
+        rawMetaBg: 'rgba(254, 243, 199, 0.65)',
+        rawMetaBorder: '#FDE68A',
+        rawMetaDate: '#78350F',
+        rawMetaCtx: '#92400E',
+        rawBody: '#1C1917',
+        rawHeading: '#92400E',
+        rawCodeBg: '#FEF3C7',
+        rawCodeText: '#78350F',
+      }
+    : {
+        cardShadowColor: 'rgba(2, 6, 23, 0.45)',
+        cardBorder: 'rgba(255, 255, 255, 0.1)',
+        switchBg: '#141418',
+        switchBorder: 'rgba(255, 255, 255, 0.09)',
+        switchInactive: '#A1A1AA',
+        counterBg: '#27272A',
+        counterText: '#F4F4F5',
+        polishedCardBg: '#09090B',
+        polishedTitle: '#FFFFFF',
+        polishedHandle: '#71717A',
+        polishedHeadline: '#A1A1AA',
+        polishedDivider: 'rgba(255, 255, 255, 0.12)',
+        polishedBody: '#F4F4F5',
+        polishedHeading: frameColors.accent,
+        polishedCodeBg: '#18181B',
+        polishedCodeText: '#FDE68A',
+        polishedTags: frameColors.accent,
+        footerDivider: 'rgba(255, 255, 255, 0.1)',
+        footerLabel: '#A1A1AA',
+        rawCardBg: '#12100E',
+        rawBadgeBg: 'rgba(245, 158, 11, 0.16)',
+        rawBadgeBorder: 'rgba(245, 158, 11, 0.4)',
+        rawBadgeText: '#FCD34D',
+        rawHeaderTitle: '#FEF3C7',
+        rawHeaderSub: 'rgba(253, 230, 138, 0.72)',
+        rawDivider: 'rgba(255, 255, 255, 0.1)',
+        rawMetaBg: 'rgba(245, 158, 11, 0.11)',
+        rawMetaBorder: 'rgba(245, 158, 11, 0.35)',
+        rawMetaDate: '#FDE68A',
+        rawMetaCtx: '#FCD34D',
+        rawBody: '#F5F5F4',
+        rawHeading: '#FBBF24',
+        rawCodeBg: '#292524',
+        rawCodeText: '#FDE68A',
+      };
 
   const drawFloatingCardShell = (
     ctx: CanvasRenderingContext2D,
@@ -1563,7 +1645,7 @@ async function renderFramedCarouselSlides(
   ) => {
     ctx.save();
     if (style.cardShadow) {
-      ctx.shadowColor = 'rgba(2, 6, 23, 0.45)';
+      ctx.shadowColor = ui.cardShadowColor;
       ctx.shadowBlur = 46;
       ctx.shadowOffsetY = 18;
     }
@@ -1572,14 +1654,14 @@ async function renderFramedCarouselSlides(
     ctx.fill();
     ctx.restore();
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.strokeStyle = ui.cardBorder;
     ctx.lineWidth = 2;
     drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 30);
     ctx.stroke();
 
     if (style.showLeftAccentStripe) {
       ctx.save();
-      ctx.fillStyle = frameColors.accent;
+      ctx.fillStyle = isLightFrame ? lightReadableAccent : frameColors.accent;
       drawRoundedRect(ctx, cardX + 2, cardY + 28, 6, cardH - 56, 3);
       ctx.fill();
       ctx.restore();
@@ -1593,10 +1675,10 @@ async function renderFramedCarouselSlides(
   ) => {
     const barY = cardY + 30;
     const barH = 48;
-    ctx.fillStyle = '#141418';
+    ctx.fillStyle = ui.switchBg;
     drawRoundedRect(ctx, contentX, barY, textMaxWidth, barH, 14);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.09)';
+    ctx.strokeStyle = ui.switchBorder;
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
@@ -1604,19 +1686,19 @@ async function renderFramedCarouselSlides(
     ctx.textAlign = 'center';
 
     if (activeSide === 'polished') {
-      ctx.fillStyle = frameColors.accent;
+      ctx.fillStyle = isLightFrame ? lightReadableAccent : frameColors.accent;
       drawRoundedRect(ctx, contentX + 5, barY + 5, 310, barH - 10, 10);
       ctx.fill();
 
-      ctx.fillStyle = frameColors.contrastText;
+      ctx.fillStyle = isLightFrame ? '#FFFFFF' : frameColors.contrastText;
       ctx.font = `700 18px ${sansFont}`;
       ctx.fillText('1. AI Polished Post', contentX + 5 + 155, barY + barH / 2);
 
-      ctx.fillStyle = '#A1A1AA';
+      ctx.fillStyle = ui.switchInactive;
       ctx.font = `600 17px ${sansFont}`;
       ctx.fillText('2. Original Human Thinking →', contentX + 530, barY + barH / 2);
     } else {
-      ctx.fillStyle = '#A1A1AA';
+      ctx.fillStyle = ui.switchInactive;
       ctx.font = `600 17px ${sansFont}`;
       ctx.fillText('← 1. AI Polished Post', contentX + 160, barY + barH / 2);
 
@@ -1630,10 +1712,10 @@ async function renderFramedCarouselSlides(
     }
 
     // Counter pill
-    ctx.fillStyle = '#27272A';
+    ctx.fillStyle = ui.counterBg;
     drawRoundedRect(ctx, contentX + textMaxWidth - 104, barY + 9, 96, 30, 15);
     ctx.fill();
-    ctx.fillStyle = '#F4F4F5';
+    ctx.fillStyle = ui.counterText;
     ctx.font = `700 16px ${monoFont}`;
     ctx.fillText(`${pageNum} / ${totalSlides}`, contentX + textMaxWidth - 56, barY + barH / 2);
     ctx.textAlign = 'left';
@@ -1645,7 +1727,7 @@ async function renderFramedCarouselSlides(
     showButton: boolean
   ) => {
     const lineY = cardY + cardH - 78;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.strokeStyle = ui.footerDivider;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(contentX, lineY);
@@ -1653,7 +1735,7 @@ async function renderFramedCarouselSlides(
     ctx.stroke();
 
     const rowY = lineY + 34;
-    ctx.fillStyle = '#A1A1AA';
+    ctx.fillStyle = ui.footerLabel;
     ctx.font = `600 18px ${sansFont}`;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
@@ -1686,7 +1768,7 @@ async function renderFramedCarouselSlides(
     const { canvas, ctx } = createHiResCanvas(slideW, slideH);
 
     drawFramedBackdrop(ctx, slideW, slideH, frameColors, style);
-    drawFloatingCardShell(ctx, '#09090B');
+    drawFloatingCardShell(ctx, ui.polishedCardBg);
 
     if (style.showTopSwitchBar) {
       drawFramedTopSwitch(ctx, 'polished', pageNum);
@@ -1702,24 +1784,24 @@ async function renderFramedCarouselSlides(
         contentX + 34,
         cursorY + 34,
         34,
-        frameColors.accent,
+        isLightFrame ? lightReadableAccent : frameColors.accent,
         style.portraitEffect
       );
 
       ctx.textBaseline = 'alphabetic';
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = ui.polishedTitle;
       ctx.font = `700 26px ${sansFont}`;
       ctx.fillText(post.authorName || 'Author', contentX + 86, cursorY + 29);
 
       if (post.authorHandle) {
         const nameW = ctx.measureText(post.authorName || 'Author').width;
-        ctx.fillStyle = '#71717A';
+        ctx.fillStyle = ui.polishedHandle;
         ctx.font = `500 19px ${monoFont}`;
         ctx.fillText(post.authorHandle, Math.min(contentX + 98 + nameW, contentX + textMaxWidth - 160), cursorY + 29);
       }
 
       if (post.authorTitle) {
-        ctx.fillStyle = '#A1A1AA';
+        ctx.fillStyle = ui.polishedHeadline;
         ctx.font = `400 18px ${sansFont}`;
         let headline = post.authorTitle;
         while (headline.length > 10 && ctx.measureText(headline).width > textMaxWidth - 96) {
@@ -1732,7 +1814,7 @@ async function renderFramedCarouselSlides(
     }
 
     if (idx === 0 && polishedTitle) {
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = ui.polishedTitle;
       ctx.font = `700 30px ${serifFont}`;
       ctx.textBaseline = 'top';
       let titleText = polishedTitle;
@@ -1742,7 +1824,7 @@ async function renderFramedCarouselSlides(
       ctx.fillText(titleText, contentX, cursorY);
       cursorY += 50;
 
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.strokeStyle = ui.polishedDivider;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(contentX, cursorY);
@@ -1761,19 +1843,19 @@ async function renderFramedCarouselSlides(
       sansFont,
       monoFont,
       {
-        textColor: '#F4F4F5',
-        headingColor: frameColors.accent,
-        accentColor: frameColors.accent,
-        quoteBarColor: frameColors.accent,
-        codeBg: '#18181B',
-        codeColor: '#FDE68A',
-        dividerColor: 'rgba(255, 255, 255, 0.14)',
+        textColor: ui.polishedBody,
+        headingColor: ui.polishedHeading,
+        accentColor: ui.polishedHeading,
+        quoteBarColor: ui.polishedHeading,
+        codeBg: ui.polishedCodeBg,
+        codeColor: ui.polishedCodeText,
+        dividerColor: ui.polishedDivider,
       }
     );
 
     if (idx === polishedPages.length - 1 && hasTags) {
       ctx.font = `600 18px ${sansFont}`;
-      ctx.fillStyle = frameColors.accent;
+      ctx.fillStyle = ui.polishedTags;
       ctx.textBaseline = 'bottom';
       ctx.fillText(post.tags.slice(0, 5).join('   '), contentX, cardY + cardH - (style.showSwipeButton ? 94 : 30));
     }
@@ -1804,7 +1886,7 @@ async function renderFramedCarouselSlides(
     const { canvas, ctx } = createHiResCanvas(slideW, slideH);
 
     drawFramedBackdrop(ctx, slideW, slideH, frameColors, style);
-    drawFloatingCardShell(ctx, '#12100E');
+    drawFloatingCardShell(ctx, ui.rawCardBg);
 
     if (style.showTopSwitchBar) {
       drawFramedTopSwitch(ctx, 'raw', pageNum);
@@ -1812,11 +1894,10 @@ async function renderFramedCarouselSlides(
 
     let cursorY = cardY + 38 + topSwitchOffset;
 
-    // Warm obsidian card header
-    ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+    ctx.fillStyle = ui.rawBadgeBg;
     drawRoundedRect(ctx, contentX, cursorY, 44, 44, 12);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.4)';
+    ctx.strokeStyle = ui.rawBadgeBorder;
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
@@ -1827,28 +1908,28 @@ async function renderFramedCarouselSlides(
     ctx.textAlign = 'left';
 
     ctx.textBaseline = 'top';
-    ctx.fillStyle = '#FEF3C7';
+    ctx.fillStyle = ui.rawHeaderTitle;
     ctx.font = `700 20px ${sansFont}`;
     ctx.fillText('ORIGINAL HUMAN THINKING', contentX + 58, cursorY + 2);
 
-    ctx.fillStyle = 'rgba(253, 230, 138, 0.72)';
+    ctx.fillStyle = ui.rawHeaderSub;
     ctx.font = `400 16px ${sansFont}`;
     ctx.fillText('Raw notes, mind maps, drafts & resources', contentX + 58, cursorY + 28);
 
-    ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+    ctx.fillStyle = ui.rawBadgeBg;
     drawRoundedRect(ctx, contentX + textMaxWidth - 134, cursorY + 5, 134, 32, 10);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.4)';
+    ctx.strokeStyle = ui.rawBadgeBorder;
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.fillStyle = '#FCD34D';
+    ctx.fillStyle = ui.rawBadgeText;
     ctx.font = `600 14px ${sansFont}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('Unedited draft', contentX + textMaxWidth - 67, cursorY + 21);
     ctx.textAlign = 'left';
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.strokeStyle = ui.rawDivider;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(contentX, cursorY + 60);
@@ -1858,16 +1939,16 @@ async function renderFramedCarouselSlides(
     cursorY += 74;
 
     if (style.showRawMetadata) {
-      ctx.fillStyle = 'rgba(245, 158, 11, 0.11)';
+      ctx.fillStyle = ui.rawMetaBg;
       drawRoundedRect(ctx, contentX, cursorY, textMaxWidth, 48, 12);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+      ctx.strokeStyle = ui.rawMetaBorder;
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
       const stripCenterY = cursorY + 24;
       const originDateText = post.rawNoteDate?.trim() || 'Captured raw draft';
-      ctx.fillStyle = '#FDE68A';
+      ctx.fillStyle = ui.rawMetaDate;
       ctx.font = `600 16px ${monoFont}`;
       ctx.textBaseline = 'middle';
       ctx.fillText(`🕒 ${originDateText}`, contentX + 16, stripCenterY);
@@ -1878,7 +1959,7 @@ async function renderFramedCarouselSlides(
         const contextX = contentX + 16 + dateW + 20;
         const maxCtxW = contentX + textMaxWidth - 16 - contextX;
         if (maxCtxW > 110) {
-          ctx.fillStyle = '#FCD34D';
+          ctx.fillStyle = ui.rawMetaCtx;
           ctx.font = `italic 16px ${sansFont}`;
           let ctxDisplay = `•  ${rawContext}`;
           while (ctxDisplay.length > 8 && ctx.measureText(ctxDisplay).width > maxCtxW) {
@@ -1900,13 +1981,13 @@ async function renderFramedCarouselSlides(
       monoFont,
       monoFont,
       {
-        textColor: '#F5F5F4',
-        headingColor: '#FBBF24',
-        accentColor: '#F59E0B',
+        textColor: ui.rawBody,
+        headingColor: ui.rawHeading,
+        accentColor: '#D97706',
         quoteBarColor: '#F59E0B',
-        codeBg: '#292524',
-        codeColor: '#FDE68A',
-        dividerColor: 'rgba(255, 255, 255, 0.14)',
+        codeBg: ui.rawCodeBg,
+        codeColor: ui.rawCodeText,
+        dividerColor: ui.rawDivider,
       }
     );
 
