@@ -62,6 +62,9 @@ export const FRAME_BORDER_PRESETS: Record<Exclude<FrameBorderColorId, 'custom'>,
 };
 
 export type FrameSurfaceMode = 'dark' | 'light';
+export type CarouselHorizontalAlign = 'left' | 'center' | 'right';
+export type CarouselVerticalAlign = 'top' | 'middle' | 'bottom';
+export type CarouselFontFamily = 'sans' | 'serif' | 'mono';
 
 export interface CarouselStyleOptions {
   themeId: CarouselThemeId;
@@ -69,6 +72,12 @@ export interface CarouselStyleOptions {
   customFrameColor: string;
   frameSurface: FrameSurfaceMode;
   backgroundTexture: CarouselBackgroundTexture;
+  textAlign: CarouselHorizontalAlign;
+  verticalAlign: CarouselVerticalAlign;
+  polishedFont: CarouselFontFamily;
+  rawFont: CarouselFontFamily;
+  polishedFontSize: number;
+  rawFontSize: number;
   showAuthorHeader: boolean;
   showTitle: boolean;
   showTags: boolean;
@@ -87,6 +96,12 @@ export const DEFAULT_CAROUSEL_STYLE: CarouselStyleOptions = {
   customFrameColor: '#38BDF8',
   frameSurface: 'dark',
   backgroundTexture: 'dots',
+  textAlign: 'left',
+  verticalAlign: 'top',
+  polishedFont: 'sans',
+  rawFont: 'mono',
+  polishedFontSize: 0,
+  rawFontSize: 0,
   showAuthorHeader: true,
   showTitle: true,
   showTags: true,
@@ -967,6 +982,81 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function resolveFontStack(
+  family: CarouselFontFamily,
+  sansFont: string,
+  serifFont: string,
+  monoFont: string
+): string {
+  if (family === 'serif') return serifFont;
+  if (family === 'mono') return monoFont;
+  return sansFont;
+}
+
+function measureLinesHeight(lines: PositionedLine[]): number {
+  let total = 0;
+  for (const line of lines) {
+    total += line.marginTop + line.lineHeight;
+  }
+  return total;
+}
+
+function computeAlignedBlockY(
+  startY: number,
+  areaHeight: number,
+  contentHeight: number,
+  vertical: CarouselVerticalAlign
+): number {
+  const extra = Math.max(0, areaHeight - contentHeight);
+  if (vertical === 'middle') return startY + Math.round(extra / 2);
+  if (vertical === 'bottom') return startY + Math.round(extra);
+  return startY;
+}
+
+function drawAlignedTitle(
+  ctx: CanvasRenderingContext2D,
+  titleText: string,
+  startX: number,
+  y: number,
+  maxWidth: number,
+  fontSize: number,
+  titleFont: string,
+  titleColor: string,
+  dividerColor: string,
+  horizontal: CarouselHorizontalAlign
+): number {
+  ctx.fillStyle = titleColor;
+  ctx.font = `700 ${fontSize}px ${titleFont}`;
+  ctx.textBaseline = 'top';
+
+  let clipped = titleText;
+  while (clipped.length > 8 && ctx.measureText(clipped).width > maxWidth) {
+    clipped = clipped.slice(0, -4) + '...';
+  }
+
+  if (horizontal === 'center') {
+    ctx.textAlign = 'center';
+    ctx.fillText(clipped, startX + maxWidth / 2, y);
+  } else if (horizontal === 'right') {
+    ctx.textAlign = 'right';
+    ctx.fillText(clipped, startX + maxWidth, y);
+  } else {
+    ctx.textAlign = 'left';
+    ctx.fillText(clipped, startX, y);
+  }
+  ctx.textAlign = 'left';
+
+  const dividerY = y + Math.round(fontSize * 1.55);
+  ctx.strokeStyle = dividerColor;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(startX, dividerY);
+  ctx.lineTo(startX + maxWidth, dividerY);
+  ctx.stroke();
+
+  return dividerY + 22;
+}
+
 function drawLinesOnCanvas(
   ctx: CanvasRenderingContext2D,
   lines: PositionedLine[],
@@ -984,9 +1074,18 @@ function drawLinesOnCanvas(
     codeBg: string;
     codeColor: string;
     dividerColor: string;
-  }
+  },
+  align: {
+    horizontal?: CarouselHorizontalAlign;
+    vertical?: CarouselVerticalAlign;
+    areaHeight?: number;
+  } = {}
 ) {
-  let y = startY;
+  const horizontal = align.horizontal ?? 'left';
+  const vertical = align.vertical ?? 'top';
+  let y = align.areaHeight
+    ? computeAlignedBlockY(startY, align.areaHeight, measureLinesHeight(lines), vertical)
+    : startY;
 
   for (const line of lines) {
     y += line.marginTop;
@@ -1025,25 +1124,64 @@ function drawLinesOnCanvas(
         ? 26
         : 0;
 
-    // Quote left bar
-    if (line.blockType === 'quote') {
-      ctx.save();
-      ctx.fillStyle = theme.quoteBarColor;
-      ctx.fillRect(startX + 4, y + 4, 5, line.lineHeight - 6);
-      ctx.restore();
+    const lineContentWidth = line.segments.reduce((sum, seg) => sum + seg.width, 0);
+    const prefixReserve = line.prefix ? 24 : 0;
+
+    let x: number;
+    if (horizontal === 'center') {
+      const totalCenterSpan = prefixReserve + lineContentWidth;
+      const blockLeft = startX + Math.max(0, Math.round((maxWidth - totalCenterSpan) / 2));
+      x = blockLeft + prefixReserve;
+
+      if (line.blockType === 'quote') {
+        ctx.save();
+        ctx.fillStyle = theme.quoteBarColor;
+        ctx.fillRect(Math.max(startX, blockLeft - 16), y + 4, 5, line.lineHeight - 6);
+        ctx.restore();
+      }
+      if (line.prefix) {
+        ctx.save();
+        ctx.font = `700 ${fontSize}px ${baseFont}`;
+        ctx.fillStyle = theme.accentColor;
+        ctx.textBaseline = 'top';
+        ctx.fillText(line.prefix, blockLeft, y + 2);
+        ctx.restore();
+      }
+    } else if (horizontal === 'right') {
+      x = startX + Math.max(0, maxWidth - lineContentWidth - (line.blockType === 'quote' ? 16 : 0));
+
+      if (line.blockType === 'quote') {
+        ctx.save();
+        ctx.fillStyle = theme.quoteBarColor;
+        ctx.fillRect(startX + maxWidth - 5, y + 4, 5, line.lineHeight - 6);
+        ctx.restore();
+      }
+      if (line.prefix) {
+        ctx.save();
+        ctx.font = `700 ${fontSize}px ${baseFont}`;
+        ctx.fillStyle = theme.accentColor;
+        ctx.textBaseline = 'top';
+        ctx.fillText(line.prefix, Math.max(startX, x - prefixReserve - 6), y + 2);
+        ctx.restore();
+      }
+    } else {
+      if (line.blockType === 'quote') {
+        ctx.save();
+        ctx.fillStyle = theme.quoteBarColor;
+        ctx.fillRect(startX + 4, y + 4, 5, line.lineHeight - 6);
+        ctx.restore();
+      }
+      if (line.prefix) {
+        ctx.save();
+        ctx.font = `700 ${fontSize}px ${baseFont}`;
+        ctx.fillStyle = theme.accentColor;
+        ctx.textBaseline = 'top';
+        ctx.fillText(line.prefix, startX + 2, y + 2);
+        ctx.restore();
+      }
+      x = startX + indent;
     }
 
-    // Bullet / Number prefix
-    if (line.prefix) {
-      ctx.save();
-      ctx.font = `700 ${fontSize}px ${baseFont}`;
-      ctx.fillStyle = theme.accentColor;
-      ctx.textBaseline = 'top';
-      ctx.fillText(line.prefix, startX + 2, y + 2);
-      ctx.restore();
-    }
-
-    let x = startX + indent;
     const textY = y + Math.round((line.lineHeight - fontSize) * 0.25);
 
     for (const seg of line.segments) {
@@ -1464,6 +1602,8 @@ async function renderFramedCarouselSlides(
   const sansFont = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
   const serifFont = 'Merriweather, Georgia, serif';
   const monoFont = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+  const polishedBaseFont = resolveFontStack(style.polishedFont, sansFont, serifFont, monoFont);
+  const rawBaseFont = resolveFontStack(style.rawFont, sansFont, serifFont, monoFont);
 
   // Floating dark card dimensions inside generous colored padding
   const pad = 58;
@@ -1487,14 +1627,23 @@ async function renderFramedCarouselSlides(
 
   const isLongPolished = (post.polishedContent || '').length > 900;
   const initialPolishedFontSize =
-    aspect === '1:1' ? (isLongPolished ? 21 : 24) : isLongPolished ? 24 : 27;
-  const polishedTitleHeight = polishedTitle ? 74 : 0;
+    style.polishedFontSize > 0
+      ? style.polishedFontSize
+      : aspect === '1:1'
+      ? isLongPolished
+        ? 21
+        : 24
+      : isLongPolished
+      ? 24
+      : 27;
+  const polishedTitleHeight = polishedTitle ? 72 : 0;
 
   const polishedStartOffset = 38 + topSwitchOffset + authorOffset;
-  const polishedBodyAreaHeight = Math.max(
+  const polishedGroupAreaHeight = Math.max(
     200,
-    cardH - polishedStartOffset - polishedTitleHeight - footerReserve - tagsReserve
+    cardH - polishedStartOffset - footerReserve - tagsReserve
   );
+  const polishedBodyAreaHeight = Math.max(180, polishedGroupAreaHeight - polishedTitleHeight);
 
   let polishedFontSize = initialPolishedFontSize;
   let polishedPages: PositionedLine[][];
@@ -1506,7 +1655,7 @@ async function renderFramedCarouselSlides(
       polishedBodyAreaHeight,
       initialPolishedFontSize,
       15,
-      sansFont,
+      polishedBaseFont,
       monoFont
     );
     polishedFontSize = fitted.fontSize;
@@ -1517,7 +1666,7 @@ async function renderFramedCarouselSlides(
       polishedBlocks,
       textMaxWidth,
       polishedFontSize,
-      sansFont,
+      polishedBaseFont,
       monoFont
     );
     polishedPages = paginateLines(polishedLines, polishedBodyAreaHeight);
@@ -1526,7 +1675,16 @@ async function renderFramedCarouselSlides(
   // Raw Human Thinking measurement
   const rawBlocks = parseContentBlocks(post.rawContent || '(No raw thoughts captured yet)');
   const isLongRaw = (post.rawContent || '').length > 950;
-  const initialRawFontSize = aspect === '1:1' ? (isLongRaw ? 19 : 21) : isLongRaw ? 21 : 23;
+  const initialRawFontSize =
+    style.rawFontSize > 0
+      ? style.rawFontSize
+      : aspect === '1:1'
+      ? isLongRaw
+        ? 19
+        : 21
+      : isLongRaw
+      ? 21
+      : 23;
   const rawHeaderBlockH = 74 + (style.showRawMetadata ? 68 : 0);
   const rawStartOffset = 38 + topSwitchOffset + rawHeaderBlockH;
   const rawBodyAreaHeight = Math.max(220, cardH - rawStartOffset - footerReserve);
@@ -1541,7 +1699,7 @@ async function renderFramedCarouselSlides(
       rawBodyAreaHeight,
       initialRawFontSize,
       14,
-      monoFont,
+      rawBaseFont,
       monoFont
     );
     rawFontSize = fittedRaw.fontSize;
@@ -1552,7 +1710,7 @@ async function renderFramedCarouselSlides(
       rawBlocks,
       textMaxWidth,
       rawFontSize,
-      monoFont,
+      rawBaseFont,
       monoFont
     );
     rawPages = paginateLines(rawLines, rawBodyAreaHeight);
@@ -1813,34 +1971,40 @@ async function renderFramedCarouselSlides(
       cursorY += authorOffset;
     }
 
-    if (idx === 0 && polishedTitle) {
-      ctx.fillStyle = ui.polishedTitle;
-      ctx.font = `700 30px ${serifFont}`;
-      ctx.textBaseline = 'top';
-      let titleText = polishedTitle;
-      while (titleText.length > 8 && ctx.measureText(titleText).width > textMaxWidth) {
-        titleText = titleText.slice(0, -4) + '...';
-      }
-      ctx.fillText(titleText, contentX, cursorY);
-      cursorY += 50;
+    const hasFirstTitle = idx === 0 && Boolean(polishedTitle);
+    const titleFontForSlide = style.polishedFont === 'mono' ? monoFont : serifFont;
+    const totalGroupH = (hasFirstTitle ? polishedTitleHeight : 0) + measureLinesHeight(pageLines);
+    const groupAvailH = cardY + cardH - footerReserve - tagsReserve - cursorY;
+    let alignedStartY = computeAlignedBlockY(
+      cursorY,
+      groupAvailH,
+      totalGroupH,
+      style.verticalAlign
+    );
 
-      ctx.strokeStyle = ui.polishedDivider;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(contentX, cursorY);
-      ctx.lineTo(contentX + textMaxWidth, cursorY);
-      ctx.stroke();
-      cursorY += 22;
+    if (hasFirstTitle) {
+      alignedStartY = drawAlignedTitle(
+        ctx,
+        polishedTitle,
+        contentX,
+        alignedStartY,
+        textMaxWidth,
+        30,
+        titleFontForSlide,
+        ui.polishedTitle,
+        ui.polishedDivider,
+        style.textAlign
+      );
     }
 
     drawLinesOnCanvas(
       ctx,
       pageLines,
       contentX,
-      cursorY,
+      alignedStartY,
       textMaxWidth,
       polishedFontSize,
-      sansFont,
+      polishedBaseFont,
       monoFont,
       {
         textColor: ui.polishedBody,
@@ -1850,6 +2014,10 @@ async function renderFramedCarouselSlides(
         codeBg: ui.polishedCodeBg,
         codeColor: ui.polishedCodeText,
         dividerColor: ui.polishedDivider,
+      },
+      {
+        horizontal: style.textAlign,
+        vertical: 'top',
       }
     );
 
@@ -1978,7 +2146,7 @@ async function renderFramedCarouselSlides(
       cursorY,
       textMaxWidth,
       rawFontSize,
-      monoFont,
+      rawBaseFont,
       monoFont,
       {
         textColor: ui.rawBody,
@@ -1988,6 +2156,11 @@ async function renderFramedCarouselSlides(
         codeBg: ui.rawCodeBg,
         codeColor: ui.rawCodeText,
         dividerColor: ui.rawDivider,
+      },
+      {
+        horizontal: style.textAlign,
+        vertical: style.verticalAlign,
+        areaHeight: rawBodyAreaHeight,
       }
     );
 
@@ -2046,6 +2219,8 @@ export async function renderCarouselSlides(
   const sansFont = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
   const serifFont = 'Merriweather, Georgia, serif';
   const monoFont = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+  const polishedBaseFont = resolveFontStack(style.polishedFont, sansFont, serifFont, monoFont);
+  const rawBaseFont = resolveFontStack(style.rawFont, sansFont, serifFont, monoFont);
 
   // Dynamic vertical geometry responding smoothly to visibility toggles
   const topBlockEnd = style.showTopSwitchBar ? 142 : 52;
@@ -2070,13 +2245,22 @@ export async function renderCarouselSlides(
 
   const isLongPolished = (post.polishedContent || '').length > 900;
   const initialPolishedFontSize =
-    aspect === '1:1' ? (isLongPolished ? 22 : 24) : isLongPolished ? 25 : 28;
+    style.polishedFontSize > 0
+      ? style.polishedFontSize
+      : aspect === '1:1'
+      ? isLongPolished
+        ? 22
+        : 24
+      : isLongPolished
+      ? 25
+      : 28;
   const polishedTextMaxWidth = slideW - 200;
   const polishedTitleHeight = polishedTitle ? 78 : 0;
-  const polishedBodyAreaHeight = Math.max(
+  const polishedGroupAreaHeight = Math.max(
     220,
-    polishedCardH - 84 - polishedTitleHeight - tagsReserve
+    polishedCardH - 84 - tagsReserve
   );
+  const polishedBodyAreaHeight = Math.max(200, polishedGroupAreaHeight - polishedTitleHeight);
 
   let polishedFontSize = initialPolishedFontSize;
   let polishedPages: PositionedLine[][];
@@ -2088,7 +2272,7 @@ export async function renderCarouselSlides(
       polishedBodyAreaHeight,
       initialPolishedFontSize,
       15,
-      sansFont,
+      polishedBaseFont,
       monoFont
     );
     polishedFontSize = fitted.fontSize;
@@ -2099,7 +2283,7 @@ export async function renderCarouselSlides(
       polishedBlocks,
       polishedTextMaxWidth,
       polishedFontSize,
-      sansFont,
+      polishedBaseFont,
       monoFont
     );
     polishedPages = paginateLines(polishedLines, polishedBodyAreaHeight);
@@ -2108,7 +2292,16 @@ export async function renderCarouselSlides(
   // Measure & paginate Raw Human Thinking content
   const rawBlocks = parseContentBlocks(post.rawContent || '(No raw thoughts captured yet)');
   const isLongRaw = (post.rawContent || '').length > 950;
-  const initialRawFontSize = aspect === '1:1' ? (isLongRaw ? 20 : 22) : isLongRaw ? 22 : 24;
+  const initialRawFontSize =
+    style.rawFontSize > 0
+      ? style.rawFontSize
+      : aspect === '1:1'
+      ? isLongRaw
+        ? 20
+        : 22
+      : isLongRaw
+      ? 22
+      : 24;
   const rawTextMaxWidth = slideW - 200;
   const rawHeaderOffset = style.showRawMetadata ? 194 : 122;
   const rawBodyAreaHeight = Math.max(240, rawCardH - rawHeaderOffset - 26);
@@ -2123,7 +2316,7 @@ export async function renderCarouselSlides(
       rawBodyAreaHeight,
       initialRawFontSize,
       14,
-      monoFont,
+      rawBaseFont,
       monoFont
     );
     rawFontSize = fittedRaw.fontSize;
@@ -2134,7 +2327,7 @@ export async function renderCarouselSlides(
       rawBlocks,
       rawTextMaxWidth,
       rawFontSize,
-      monoFont,
+      rawBaseFont,
       monoFont
     );
     rawPages = paginateLines(rawLines, rawBodyAreaHeight);
@@ -2232,37 +2425,41 @@ export async function renderCarouselSlides(
       ctx.fill();
     }
 
-    let bodyStartY = polishedCardTop + 48;
+    const bodyStartY = polishedCardTop + 48;
+    const hasFirstTitle = idx === 0 && Boolean(polishedTitle);
+    const titleFontForSlide = style.polishedFont === 'mono' ? monoFont : serifFont;
+    const totalGroupH = (hasFirstTitle ? polishedTitleHeight : 0) + measureLinesHeight(pageLines);
+    const groupAvailH = cardBottom - bodyStartY - tagsReserve - 12;
+    let alignedStartY = computeAlignedBlockY(
+      bodyStartY,
+      groupAvailH,
+      totalGroupH,
+      style.verticalAlign
+    );
 
-    // Optional Post Title on first page
-    if (idx === 0 && polishedTitle) {
-      ctx.fillStyle = theme.polishedTitleColor;
-      ctx.font = `700 32px ${serifFont}`;
-      ctx.textBaseline = 'top';
-      let titleText = polishedTitle;
-      while (titleText.length > 8 && ctx.measureText(titleText).width > polishedTextMaxWidth) {
-        titleText = titleText.slice(0, -4) + '...';
-      }
-      ctx.fillText(titleText, 104, bodyStartY);
-      bodyStartY += 54;
-
-      ctx.strokeStyle = theme.polishedDividerColor;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(104, bodyStartY);
-      ctx.lineTo(slideW - 96, bodyStartY);
-      ctx.stroke();
-      bodyStartY += 24;
+    if (hasFirstTitle) {
+      alignedStartY = drawAlignedTitle(
+        ctx,
+        polishedTitle,
+        104,
+        alignedStartY,
+        polishedTextMaxWidth,
+        32,
+        titleFontForSlide,
+        theme.polishedTitleColor,
+        theme.polishedDividerColor,
+        style.textAlign
+      );
     }
 
     drawLinesOnCanvas(
       ctx,
       pageLines,
       104,
-      bodyStartY,
+      alignedStartY,
       polishedTextMaxWidth,
       polishedFontSize,
-      sansFont,
+      polishedBaseFont,
       monoFont,
       {
         textColor: theme.polishedTextColor,
@@ -2272,6 +2469,10 @@ export async function renderCarouselSlides(
         codeBg: theme.polishedCodeBg,
         codeColor: theme.polishedCodeColor,
         dividerColor: theme.polishedDividerColor,
+      },
+      {
+        horizontal: style.textAlign,
+        vertical: 'top',
       }
     );
 
@@ -2462,7 +2663,7 @@ export async function renderCarouselSlides(
       rawCardTop + rawHeaderOffset,
       rawTextMaxWidth,
       rawFontSize,
-      monoFont,
+      rawBaseFont,
       monoFont,
       {
         textColor: theme.rawTextColor,
@@ -2472,6 +2673,11 @@ export async function renderCarouselSlides(
         codeBg: theme.rawCodeBg,
         codeColor: theme.rawCodeColor,
         dividerColor: theme.rawDividerColor,
+      },
+      {
+        horizontal: style.textAlign,
+        vertical: style.verticalAlign,
+        areaHeight: rawBodyAreaHeight,
       }
     );
 

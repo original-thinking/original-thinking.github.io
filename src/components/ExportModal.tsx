@@ -3,7 +3,8 @@ import {
   X, Copy, Check, Download, Share2, Layers, FileText,
   Sparkles, CheckCircle2, Globe, Link2, AlertTriangle,
   ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2,
-  Images, LayoutGrid, Smartphone, Palette, SlidersHorizontal, RotateCcw
+  Images, LayoutGrid, Smartphone, Palette, SlidersHorizontal, RotateCcw,
+  AlignLeft, AlignCenter, AlignRight
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { PostData, ArtifactRecord } from '../types';
@@ -22,6 +23,9 @@ import {
   CarouselSlide,
   CarouselAspect,
   CarouselThemeId,
+  CarouselHorizontalAlign,
+  CarouselVerticalAlign,
+  CarouselFontFamily,
   CarouselStyleOptions,
   CAROUSEL_THEMES,
   FRAME_BORDER_PRESETS,
@@ -754,6 +758,139 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                                 {enabled && <Check className="w-2.5 h-2.5 text-amber-700 shrink-0" aria-hidden="true" />}
                                 <span>{item.label}</span>
                               </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Row 4: Text Alignment (1-line horizontal scroll) */}
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 w-12 shrink-0">
+                          Align
+                        </span>
+                        <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap min-w-0 flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
+                          <div
+                            className="inline-flex p-0.5 rounded-lg bg-[#F4F1EA] border border-stone-200 shrink-0"
+                            role="group"
+                            aria-label="Horizontal text alignment"
+                          >
+                            {([
+                              { value: 'left', label: 'Align left', Icon: AlignLeft },
+                              { value: 'center', label: 'Align center', Icon: AlignCenter },
+                              { value: 'right', label: 'Align right', Icon: AlignRight },
+                            ] as const).map(({ value, label, Icon }) => (
+                              <button
+                                key={value}
+                                type="button"
+                                title={label}
+                                aria-label={label}
+                                onClick={() => updateCarouselStyle({ textAlign: value as CarouselHorizontalAlign })}
+                                className={`p-1 rounded-md transition ${
+                                  carouselStyle.textAlign === value
+                                    ? 'bg-white text-stone-900 shadow-sm'
+                                    : 'text-stone-500 hover:text-stone-900'
+                                }`}
+                              >
+                                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                            ))}
+                          </div>
+
+                          <div
+                            className="inline-flex p-0.5 rounded-lg bg-[#F4F1EA] border border-stone-200 shrink-0"
+                            role="group"
+                            aria-label="Vertical text alignment"
+                          >
+                            {(['top', 'middle', 'bottom'] as const).map((vAlign) => (
+                              <button
+                                key={vAlign}
+                                type="button"
+                                onClick={() => updateCarouselStyle({ verticalAlign: vAlign as CarouselVerticalAlign })}
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize transition whitespace-nowrap ${
+                                  carouselStyle.verticalAlign === vAlign
+                                    ? 'bg-white text-stone-900 shadow-sm'
+                                    : 'text-stone-600 hover:text-stone-900'
+                                }`}
+                              >
+                                {vAlign}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Row 5: Per-Pane Font & Size (1-line horizontal scroll) */}
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 w-12 shrink-0">
+                          Type
+                        </span>
+                        <div className="flex items-center gap-2 overflow-x-auto flex-nowrap min-w-0 flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
+                          {([
+                            { label: 'Polished', fontKey: 'polishedFont', sizeKey: 'polishedFontSize', basePx: 26 },
+                            { label: 'Human', fontKey: 'rawFont', sizeKey: 'rawFontSize', basePx: 22 },
+                          ] as const).map((pane) => {
+                            const activeFont = carouselStyle[pane.fontKey];
+                            const currentSize = carouselStyle[pane.sizeKey];
+                            const stepSize = (delta: number) => {
+                              const seed = currentSize > 0 ? currentSize : pane.basePx;
+                              const next = Math.max(14, Math.min(34, seed + delta));
+                              updateCarouselStyle({ [pane.sizeKey]: next });
+                            };
+                            return (
+                              <div
+                                key={pane.fontKey}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-[#F4F1EA] border border-stone-200 shrink-0"
+                              >
+                                <span className="text-[10px] font-bold text-stone-600 pl-0.5 pr-1 whitespace-nowrap">
+                                  {pane.label}
+                                </span>
+                                <div className="inline-flex rounded-md bg-stone-200/70 p-0.5 shrink-0">
+                                  {(['sans', 'serif', 'mono'] as const).map((f) => (
+                                    <button
+                                      key={f}
+                                      type="button"
+                                      onClick={() => updateCarouselStyle({ [pane.fontKey]: f as CarouselFontFamily })}
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold capitalize transition whitespace-nowrap ${
+                                        activeFont === f
+                                          ? 'bg-white text-stone-900 shadow-sm'
+                                          : 'text-stone-600 hover:text-stone-900'
+                                      }`}
+                                    >
+                                      {f}
+                                    </button>
+                                  ))}
+                                </div>
+                                <div className="inline-flex items-center rounded-md bg-white border border-stone-200 shrink-0">
+                                  <button
+                                    type="button"
+                                    aria-label={`Decrease ${pane.label} font size`}
+                                    onClick={() => stepSize(-2)}
+                                    disabled={currentSize > 0 && currentSize <= 14}
+                                    className="px-1.5 py-0.5 text-[10px] font-bold text-stone-600 hover:text-stone-950 disabled:opacity-40"
+                                  >
+                                    -
+                                  </button>
+                                  <button
+                                    type="button"
+                                    title={currentSize > 0 ? 'Click to reset to Auto size' : 'Auto font size'}
+                                    onClick={() => currentSize > 0 && updateCarouselStyle({ [pane.sizeKey]: 0 })}
+                                    className={`px-1 py-0.5 text-[10px] font-semibold tabular-nums whitespace-nowrap ${
+                                      currentSize > 0 ? 'text-stone-900 hover:text-amber-700 cursor-pointer' : 'text-stone-500 cursor-default'
+                                    }`}
+                                  >
+                                    {currentSize > 0 ? `${currentSize}px` : 'Auto'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`Increase ${pane.label} font size`}
+                                    onClick={() => stepSize(2)}
+                                    disabled={currentSize >= 34}
+                                    className="px-1.5 py-0.5 text-[10px] font-bold text-stone-600 hover:text-stone-950 disabled:opacity-40"
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              </div>
                             );
                           })}
                         </div>
