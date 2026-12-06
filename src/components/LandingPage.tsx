@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import {
   Brain, Sparkles, ArrowRight, Plus, Save, Globe, Send,
   ShieldCheck, Lock, KeyRound, FolderGit2, CheckCircle2,
-  ExternalLink, Link2, Layers, ChevronDown, Menu, X, FileText
+  ExternalLink, Layers, ChevronDown, Menu, X, FileText
 } from 'lucide-react';
 import { GithubIcon } from './icons/GithubIcon';
+import { HeroScenarioCarousel } from './HeroScenarioCarousel';
 import { GitHubUser } from '../services/githubStorage';
 
 interface LandingPageProps {
@@ -132,7 +133,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 }) => {
   const [scrolled, setScrolled] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [previewMode, setPreviewMode] = useState<'split' | 'polished' | 'raw'>('split');
   const [activeWorkflowIdx, setActiveWorkflowIdx] = useState(0);
   const [openFaqId, setOpenFaqId] = useState<string | null>('try-without-login');
 
@@ -389,150 +389,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Zero backend servers • Runs statically on GitHub Pages • Try the Studio before logging in
               </p>
 
-              {/* Editorial Dual-Layer Writer's Desk Preview */}
-              <div className="w-full max-w-5xl rounded-3xl bg-[#F3EFE6] border border-stone-200 shadow-xl overflow-hidden text-left">
-                {/* Desk Header Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 bg-[#EAE4D7] border-b border-stone-200/90">
-                  <div className="flex items-center gap-2.5">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-xs font-mono text-stone-700">
-                      <Layers className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
-                      <span>Dual-Layer Desk Preview</span>
-                    </span>
-                  </div>
-
-                  {/* Interactive Layer Toggle */}
-                  <div
-                    role="group"
-                    aria-label="Preview layer selector"
-                    className="inline-flex items-center gap-1 p-1 rounded-xl bg-white/80 border border-stone-200"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setPreviewMode('split')}
-                      aria-pressed={previewMode === 'split'}
-                      className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
-                        previewMode === 'split'
-                          ? 'bg-stone-900 text-white shadow-sm'
-                          : 'text-stone-600 hover:text-stone-900'
-                      }`}
-                    >
-                      Side-by-Side
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewMode('polished')}
-                      aria-pressed={previewMode === 'polished'}
-                      className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
-                        previewMode === 'polished'
-                          ? 'bg-teal-700 text-white shadow-sm'
-                          : 'text-stone-600 hover:text-stone-900'
-                      }`}
-                    >
-                      Left: AI Polished
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewMode('raw')}
-                      aria-pressed={previewMode === 'raw'}
-                      className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
-                        previewMode === 'raw'
-                          ? 'bg-amber-500 text-stone-950 shadow-sm'
-                          : 'text-stone-600 hover:text-stone-900'
-                      }`}
-                    >
-                      Right: Human Thinking
-                    </button>
-                  </div>
-                </div>
-
-                {/* Two Contrasting Surfaces: Crisp Editorial Card + Warm Ruled Notebook */}
-                <div
-                  className={`p-4 sm:p-6 grid gap-4 ${
-                    previewMode === 'split' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
-                  }`}
-                >
-                  {(previewMode === 'split' || previewMode === 'polished') && (
-                    <div className="rounded-2xl bg-white border border-stone-200 p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-4">
-                      <div>
-                        <span className="block text-[9px] font-mono font-medium uppercase tracking-[0.2em] text-stone-400/75 mb-1.5 select-none pointer-events-none">
-                          Left Pane
-                        </span>
-                        <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-stone-100">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-800 uppercase tracking-wider">
-                            <Sparkles className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
-                            AI Polished Post
-                          </span>
-                          <span className="text-[11px] font-mono text-stone-500">LinkedIn / X ready</span>
-                        </div>
-                        <p className="text-sm sm:text-[15px] text-stone-800 leading-relaxed prose-pretty">
-                          &ldquo;Most teams automate too early. After 500k+ agent runs, one lesson stood out:
-                          determinism beats cleverness. Gate every side effect with explicit validation—and keep
-                          human judgment in the loop.&rdquo;
-                        </p>
-                      </div>
-                      <div className="pt-3 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
-                        <span className="inline-flex items-center gap-1.5 text-teal-700 font-medium">
-                          <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          Grammar &amp; flow polished
-                        </span>
-                        <span className="font-mono text-[11px] text-stone-600 bg-stone-100 px-2 py-0.5 rounded">
-                          + Original Thinking Link
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  {(previewMode === 'split' || previewMode === 'raw') && (
-                    <div className="rounded-2xl bg-[#FBF7EC] border border-amber-200/80 p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-4">
-                      <div>
-                        <span className="block text-[9px] font-mono font-medium uppercase tracking-[0.2em] text-amber-800/45 mb-1.5 select-none pointer-events-none">
-                          Right Pane
-                        </span>
-                        <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-amber-200/70">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900 uppercase tracking-wider">
-                            <Brain className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
-                            Original Human Thinking
-                          </span>
-                          <span className="text-[11px] font-mono text-amber-800">Raw notes + mind map</span>
-                        </div>
-                        <div className="text-xs sm:text-sm font-mono text-stone-800 leading-relaxed space-y-2">
-                          <p className="font-semibold text-amber-950">
-                            6:18 AM scratch notes after debugging staging for 4 hrs...
-                          </p>
-                          <p className="text-stone-700">
-                            - Agent ran an unindexed DROP on staging analytics.<br />
-                            - Customers freaked out at 100% autonomy.<br />
-                            - Mind map + incident postmortem links attached below.
-                          </p>
-                        </div>
-                      </div>
-                      <div className="pt-3 border-t border-amber-200/70 flex items-center justify-between text-xs text-amber-900/90">
-                        <span>Raw drafts, mind maps &amp; resources</span>
-                        <span className="font-mono text-[11px] font-semibold">Unfiltered</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Bottom Shareable URL Strip */}
-                <div className="px-4 sm:px-6 py-3.5 bg-white border-t border-stone-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-2 text-stone-700 min-w-0">
-                    <Link2 className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
-                    <span className="text-stone-500">Shareable URL for character-limited feeds:</span>
-                    <code className="font-mono text-teal-800 bg-teal-50 border border-teal-200/70 px-2 py-0.5 rounded truncate">
-                      ?u=you&amp;repo=public-posts&amp;post=ai-agents-reality
-                    </code>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={onEnterStudio}
-                    className="text-xs font-bold text-teal-700 hover:text-teal-800 inline-flex items-center gap-1 shrink-0"
-                  >
-                    <span>Try this in Studio</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
+              {/* Editorial 7-Scenario Showcase Carousel */}
+              <HeroScenarioCarousel onEnterStudio={onEnterStudio} />
             </div>
           </div>
         </section>
