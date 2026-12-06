@@ -16,8 +16,11 @@ import {
 import { loadAuthorProfile, saveAuthorProfile } from './utils/profileStorage';
 import { loadWorkingDraft, saveWorkingDraft } from './utils/draftStorage';
 import { formatOriginTimestamp } from './utils/formatters';
-import { GitHubUser, validateGitHubToken, loadLatestSavedPost } from './services/githubStorage';
-import { Eye, Edit3, Plus, Save, Globe, Share, Send, AlertTriangle, Loader2 } from 'lucide-react';
+import {
+  GitHubUser, validateGitHubToken, loadLatestSavedPost,
+  buildShareablePostUrl, normalizeShareablePostUrl, parseOwnerAndRepo, getDefaultPostSlug
+} from './services/githubStorage';
+import { Eye, Edit3, Plus, Save, Globe, Share, Send, AlertTriangle, Loader2, Link2, Check } from 'lucide-react';
 
 function getPostEditorSnapshot(post: PostData): string {
   return JSON.stringify({
@@ -139,6 +142,7 @@ export const App: React.FC = () => {
   const [isPublicPublishOpen, setIsPublicPublishOpen] = useState(false);
   const [isSavedPostsOpen, setIsSavedPostsOpen] = useState(false);
   const [showUnsavedNewConfirm, setShowUnsavedNewConfirm] = useState(false);
+  const [copiedPublicUrl, setCopiedPublicUrl] = useState(false);
 
   const [githubUser, setGithubUser] = useState<GitHubUser | null>(null);
   const [isProfileSaved, setIsProfileSaved] = useState<boolean>(() => Boolean(loadAuthorProfile()));
@@ -436,6 +440,29 @@ export const App: React.FC = () => {
   );
   const hasUnsavedChanges = getPostEditorSnapshot(currentPost) !== savedSnapshot;
   const isAlreadyPublic = Boolean(currentPost.publicShareUrl || currentPost.publishedRepo);
+  const resolvedPublicUrl = (() => {
+    if (currentPost.publicShareUrl) {
+      return normalizeShareablePostUrl(currentPost.publicShareUrl);
+    }
+    if (currentPost.publishedRepo) {
+      const parsed = parseOwnerAndRepo(currentPost.publishedRepo, githubUser?.login || '');
+      if (parsed) {
+        return buildShareablePostUrl(parsed.owner, parsed.repo, getDefaultPostSlug(currentPost));
+      }
+    }
+    return '';
+  })();
+
+  const handleCopyPublicUrl = async () => {
+    if (!resolvedPublicUrl) return;
+    try {
+      await navigator.clipboard.writeText(resolvedPublicUrl);
+      setCopiedPublicUrl(true);
+      setTimeout(() => setCopiedPublicUrl(false), 2000);
+    } catch {
+      // Fallback if clipboard permission fails
+    }
+  };
 
   const executeNewDraft = () => {
     canAutoLoadSavedPostRef.current = false;
@@ -586,29 +613,43 @@ export const App: React.FC = () => {
               </div>
             </div>
 
-            {/* 3. Make Public (unclickable if already made public) */}
+            {/* 3. Make Public -> switches to Copy URL (enabled) once made public */}
             <div className="relative group flex-1 sm:flex-initial min-w-0">
-              <button
-                type="button"
-                disabled={isAlreadyPublic}
-                onClick={() => setIsPublicPublishOpen(true)}
-                title={
-                  isAlreadyPublic
-                    ? `Already made public (${currentPost.publishedRepo || 'Public Repo'})`
-                    : 'Publish to Public GitHub Repo & create a zero-login shareable link'
-                }
-                className={`w-full sm:w-auto min-h-[34px] sm:min-h-[38px] px-1.5 min-[390px]:px-2.5 sm:px-3.5 rounded-lg sm:rounded-xl border text-[9.5px] min-[390px]:text-[10.5px] sm:text-xs tracking-tight sm:tracking-normal font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition whitespace-nowrap ${
-                  isAlreadyPublic
-                    ? 'bg-[#F4F1EA] border-stone-200 text-stone-400 cursor-not-allowed'
-                    : 'bg-teal-50 border-teal-300 text-teal-900 hover:bg-teal-100/80 shadow-sm'
-                }`}
-              >
-                <Globe className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${isAlreadyPublic ? 'text-stone-400' : 'text-teal-700'}`} aria-hidden="true" />
-                <span className="truncate">{isAlreadyPublic ? 'Made Public' : 'Make Public'}</span>
-              </button>
+              {isAlreadyPublic ? (
+                <button
+                  type="button"
+                  onClick={handleCopyPublicUrl}
+                  aria-label="Copy public share URL"
+                  title={resolvedPublicUrl ? `Copy public share URL: ${resolvedPublicUrl}` : 'Copy public share URL'}
+                  className={`w-full sm:w-auto min-h-[34px] sm:min-h-[38px] px-1.5 min-[390px]:px-2.5 sm:px-3.5 rounded-lg sm:rounded-xl border text-[9.5px] min-[390px]:text-[10.5px] sm:text-xs tracking-tight sm:tracking-normal font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition whitespace-nowrap shadow-sm ${
+                    copiedPublicUrl
+                      ? 'bg-teal-700 border-teal-700 text-white'
+                      : 'bg-teal-50 border-teal-300 text-teal-900 hover:bg-teal-100/80'
+                  }`}
+                >
+                  {copiedPublicUrl ? (
+                    <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Link2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 text-teal-700" aria-hidden="true" />
+                  )}
+                  <span className="truncate">{copiedPublicUrl ? 'Copied!' : 'Copy URL'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsPublicPublishOpen(true)}
+                  title="Publish to Public GitHub Repo & create a zero-login shareable link"
+                  className="w-full sm:w-auto min-h-[34px] sm:min-h-[38px] px-1.5 min-[390px]:px-2.5 sm:px-3.5 rounded-lg sm:rounded-xl border border-teal-300 bg-teal-50 text-teal-900 hover:bg-teal-100/80 text-[9.5px] min-[390px]:text-[10.5px] sm:text-xs tracking-tight sm:tracking-normal font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition whitespace-nowrap shadow-sm"
+                >
+                  <Globe className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 text-teal-700" aria-hidden="true" />
+                  <span className="truncate">Make Public</span>
+                </button>
+              )}
               <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-stone-900 text-[11px] text-stone-100 whitespace-nowrap shadow-xl z-40">
                 {isAlreadyPublic
-                  ? 'Already published to your Public GitHub Repo'
+                  ? copiedPublicUrl
+                    ? 'Copied public share URL to clipboard!'
+                    : 'Copy URL: Copy public reader link to clipboard'
                   : 'Make Public: Move to Public Repo & create shareable link'}
               </div>
             </div>
