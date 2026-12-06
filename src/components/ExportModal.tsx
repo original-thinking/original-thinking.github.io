@@ -24,9 +24,12 @@ import {
   CarouselThemeId,
   CarouselStyleOptions,
   CAROUSEL_THEMES,
+  FRAME_BORDER_PRESETS,
+  FrameBorderColorId,
   DEFAULT_CAROUSEL_STYLE,
   loadSavedCarouselStyle,
-  saveCarouselStyle
+  saveCarouselStyle,
+  resolveFrameBorderColors
 } from '../utils/pdfGenerator';
 
 interface ExportModalProps {
@@ -562,6 +565,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                           {(Object.keys(CAROUSEL_THEMES) as CarouselThemeId[]).map((themeKey) => {
                             const t = CAROUSEL_THEMES[themeKey];
                             const isSelected = carouselStyle.themeId === themeKey;
+                            const secondaryDot =
+                              themeKey === 'framed'
+                                ? resolveFrameBorderColors(carouselStyle).start
+                                : t.swatchSecondary;
                             return (
                               <button
                                 key={themeKey}
@@ -581,7 +588,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                                   />
                                   <span
                                     className="w-2.5 h-2.5 rounded-full border border-white/80"
-                                    style={{ backgroundColor: t.swatchSecondary }}
+                                    style={{ backgroundColor: secondaryDot }}
                                   />
                                 </span>
                                 <span>{t.name}</span>
@@ -590,6 +597,71 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                           })}
                         </div>
                       </div>
+
+                      {/* Row 1b: Customizable Padded Border Color (shown for Padded Frame theme) */}
+                      {carouselStyle.themeId === 'framed' && (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 w-12 shrink-0">
+                            Border
+                          </span>
+                          <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap min-w-0 flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
+                            {(
+                              Object.keys(FRAME_BORDER_PRESETS) as Array<
+                                Exclude<FrameBorderColorId, 'custom'>
+                              >
+                            ).map((presetKey) => {
+                              const preset = FRAME_BORDER_PRESETS[presetKey];
+                              const active = carouselStyle.frameBorderColorId === presetKey;
+                              return (
+                                <button
+                                  key={presetKey}
+                                  type="button"
+                                  onClick={() =>
+                                    updateCarouselStyle({ frameBorderColorId: presetKey })
+                                  }
+                                  className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-semibold border transition whitespace-nowrap shrink-0 ${
+                                    active
+                                      ? 'bg-stone-900 text-white border-stone-900 shadow-sm'
+                                      : 'bg-[#FCFBF8] text-stone-700 border-stone-200 hover:bg-stone-100'
+                                  }`}
+                                >
+                                  <span
+                                    className="w-3 h-3 rounded-full border border-white/70 shrink-0"
+                                    style={{
+                                      background: `linear-gradient(135deg, ${preset.start}, ${preset.end})`,
+                                    }}
+                                    aria-hidden="true"
+                                  />
+                                  <span>{preset.name}</span>
+                                </button>
+                              );
+                            })}
+
+                            <label
+                              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-semibold border transition whitespace-nowrap shrink-0 cursor-pointer ${
+                                carouselStyle.frameBorderColorId === 'custom'
+                                  ? 'bg-stone-900 text-white border-stone-900 shadow-sm'
+                                  : 'bg-[#FCFBF8] text-stone-700 border-stone-200 hover:bg-stone-100'
+                              }`}
+                              title="Pick custom padded border color"
+                            >
+                              <input
+                                aria-label="Custom padded border color"
+                                type="color"
+                                value={carouselStyle.customFrameColor}
+                                onChange={(e) =>
+                                  updateCarouselStyle({
+                                    frameBorderColorId: 'custom',
+                                    customFrameColor: e.target.value,
+                                  })
+                                }
+                                className="w-3.5 h-3.5 p-0 border-0 rounded-full bg-transparent cursor-pointer shrink-0"
+                              />
+                              <span>Custom</span>
+                            </label>
+                          </div>
+                        </div>
+                      )}
 
                       {/* Row 2: Things to Include (1-line horizontal scroll) */}
                       <div className="flex items-center gap-2">

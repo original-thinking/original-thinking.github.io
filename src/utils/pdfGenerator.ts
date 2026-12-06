@@ -4,11 +4,67 @@ import { createZipBlob, dataUrlToUint8Array, triggerDownload } from './zipGenera
 
 export type CarouselPlatform = 'linkedin' | 'x';
 export type CarouselAspect = '4:5' | '1:1';
-export type CarouselThemeId = 'editorial' | 'midnight' | 'ocean' | 'botanical' | 'mono';
+export type CarouselThemeId = 'editorial' | 'midnight' | 'ocean' | 'botanical' | 'mono' | 'framed';
 export type CarouselBackgroundTexture = 'dots' | 'grid' | 'clean';
+export type FrameBorderColorId = 'sky' | 'sunset' | 'violet' | 'mint' | 'amber' | 'slate' | 'custom';
+
+export interface FrameBorderPreset {
+  id: Exclude<FrameBorderColorId, 'custom'>;
+  name: string;
+  start: string;
+  end: string;
+  accent: string;
+}
+
+export const FRAME_BORDER_PRESETS: Record<Exclude<FrameBorderColorId, 'custom'>, FrameBorderPreset> = {
+  sky: {
+    id: 'sky',
+    name: 'Cyan Sky',
+    start: '#38BDF8',
+    end: '#06B6D4',
+    accent: '#38BDF8',
+  },
+  sunset: {
+    id: 'sunset',
+    name: 'Sunset Coral',
+    start: '#FB7185',
+    end: '#F59E0B',
+    accent: '#FB7185',
+  },
+  violet: {
+    id: 'violet',
+    name: 'Electric Violet',
+    start: '#818CF8',
+    end: '#C084FC',
+    accent: '#A78BFA',
+  },
+  mint: {
+    id: 'mint',
+    name: 'Emerald Mint',
+    start: '#34D399',
+    end: '#0D9488',
+    accent: '#34D399',
+  },
+  amber: {
+    id: 'amber',
+    name: 'Golden Amber',
+    start: '#FBBF24',
+    end: '#D97706',
+    accent: '#FBBF24',
+  },
+  slate: {
+    id: 'slate',
+    name: 'Carbon Slate',
+    start: '#475569',
+    end: '#0F172A',
+    accent: '#94A3B8',
+  },
+};
 
 export interface CarouselStyleOptions {
   themeId: CarouselThemeId;
+  frameBorderColorId: FrameBorderColorId;
+  customFrameColor: string;
   backgroundTexture: CarouselBackgroundTexture;
   showAuthorHeader: boolean;
   showTitle: boolean;
@@ -24,6 +80,8 @@ export interface CarouselStyleOptions {
 
 export const DEFAULT_CAROUSEL_STYLE: CarouselStyleOptions = {
   themeId: 'editorial',
+  frameBorderColorId: 'sky',
+  customFrameColor: '#38BDF8',
   backgroundTexture: 'dots',
   showAuthorHeader: true,
   showTitle: true,
@@ -371,7 +429,114 @@ export const CAROUSEL_THEMES: Record<CarouselThemeId, CarouselThemePalette> = {
     rawFooterBorder: '#D4D4D4',
     rawFooterText: '#171717',
   },
+  framed: {
+    id: 'framed',
+    name: 'Padded Frame',
+    description: 'Floating dark card inside a customizable gradient border',
+    isDark: true,
+    swatchPrimary: '#09090B',
+    swatchSecondary: '#38BDF8',
+    canvasBg: '#38BDF8',
+    patternColor: 'rgba(255, 255, 255, 0.18)',
+    frameBorderColor: 'rgba(255, 255, 255, 0.35)',
+    topGradientStart: '#38BDF8',
+    topGradientEnd: '#06B6D4',
+    switchBarBg: '#141417',
+    switchBarBorder: 'rgba(255, 255, 255, 0.12)',
+    switchInactiveText: '#A1A1AA',
+    counterBg: '#27272A',
+    counterText: '#F4F4F5',
+    polishedAccent: '#38BDF8',
+    polishedCardBg: '#09090B',
+    polishedCardBorder: 'rgba(255, 255, 255, 0.12)',
+    polishedTitleColor: '#FFFFFF',
+    polishedTextColor: '#F4F4F5',
+    polishedHeadingColor: '#38BDF8',
+    polishedMutedColor: '#A1A1AA',
+    polishedCodeBg: '#18181B',
+    polishedCodeColor: '#7DD3FC',
+    polishedDividerColor: 'rgba(255, 255, 255, 0.12)',
+    polishedFooterBg: '#18181B',
+    polishedFooterText: '#FFFFFF',
+    rawActiveBg: '#D97706',
+    rawAccent: '#F59E0B',
+    rawCardBg: '#12100E',
+    rawCardBorder: 'rgba(255, 255, 255, 0.12)',
+    rawBadgeBg: 'rgba(245, 158, 11, 0.16)',
+    rawBadgeBorder: 'rgba(245, 158, 11, 0.45)',
+    rawBadgeText: '#FCD34D',
+    rawHeaderTitleColor: '#FEF3C7',
+    rawHeaderSubColor: 'rgba(253, 230, 138, 0.72)',
+    rawMetaBg: 'rgba(245, 158, 11, 0.12)',
+    rawMetaBorder: 'rgba(245, 158, 11, 0.35)',
+    rawMetaText: '#FDE68A',
+    rawMetaSubText: '#FCD34D',
+    rawTextColor: '#F5F5F4',
+    rawHeadingColor: '#FBBF24',
+    rawCodeBg: '#292524',
+    rawCodeColor: '#FDE68A',
+    rawDividerColor: 'rgba(255, 255, 255, 0.12)',
+    rawFooterBg: '#1C1917',
+    rawFooterBorder: 'rgba(255, 255, 255, 0.12)',
+    rawFooterText: '#E7E5E4',
+  },
 };
+
+function parseHexRgb(hex: string): [number, number, number] | null {
+  const clean = hex.trim().replace(/^#/, '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
+function shiftHexColor(hex: string, delta: number): string {
+  const rgb = parseHexRgb(hex);
+  if (!rgb) return hex;
+  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  const [r, g, b] = rgb.map((c) => clamp(c + delta));
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b
+    .toString(16)
+    .padStart(2, '0')}`;
+}
+
+function isBrightHex(hex: string): boolean {
+  const rgb = parseHexRgb(hex);
+  if (!rgb) return false;
+  const luminance = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+  return luminance > 0.6;
+}
+
+export function resolveFrameBorderColors(style: CarouselStyleOptions): {
+  start: string;
+  end: string;
+  accent: string;
+  contrastText: string;
+} {
+  if (style.frameBorderColorId === 'custom' && parseHexRgb(style.customFrameColor)) {
+    const start = shiftHexColor(style.customFrameColor, 18);
+    const end = shiftHexColor(style.customFrameColor, -22);
+    const accent = shiftHexColor(style.customFrameColor, 32);
+    return {
+      start,
+      end,
+      accent,
+      contrastText: isBrightHex(start) ? '#09090B' : '#FFFFFF',
+    };
+  }
+  const preset =
+    FRAME_BORDER_PRESETS[
+      style.frameBorderColorId === 'custom' ? 'sky' : style.frameBorderColorId
+    ] || FRAME_BORDER_PRESETS.sky;
+  return {
+    start: preset.start,
+    end: preset.end,
+    accent: preset.accent,
+    contrastText: isBrightHex(preset.accent) ? '#09090B' : '#FFFFFF',
+  };
+}
 
 export interface CarouselRenderOptions {
   platform?: CarouselPlatform;
@@ -1206,6 +1371,566 @@ function createHiResCanvas(
   return { canvas, ctx };
 }
 
+function drawFramedBackdrop(
+  ctx: CanvasRenderingContext2D,
+  slideW: number,
+  slideH: number,
+  frameColors: { start: string; end: string; accent: string },
+  style: CarouselStyleOptions
+) {
+  // Vibrant gradient outer padded frame (matching studio screenshot framing)
+  const bgGrad = ctx.createLinearGradient(0, 0, slideW, slideH);
+  bgGrad.addColorStop(0, frameColors.start);
+  bgGrad.addColorStop(1, frameColors.end);
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, slideW, slideH);
+
+  // Subtle surface texture on the padded border
+  if (style.backgroundTexture === 'dots') {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+    for (let gx = 28; gx < slideW; gx += 28) {
+      for (let gy = 28; gy < slideH; gy += 28) {
+        ctx.fillRect(gx, gy, 1.6, 1.6);
+      }
+    }
+  } else if (style.backgroundTexture === 'grid') {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1;
+    for (let gx = 36; gx < slideW; gx += 36) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, slideH);
+      ctx.stroke();
+    }
+    for (let gy = 36; gy < slideH; gy += 36) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(slideW, gy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Soft radial studio spotlight glow
+  if (style.portraitEffect) {
+    const glow = ctx.createRadialGradient(
+      slideW / 2,
+      slideH * 0.4,
+      slideW * 0.08,
+      slideW / 2,
+      slideH * 0.45,
+      slideW * 0.85
+    );
+    glow.addColorStop(0, 'rgba(255, 255, 255, 0.32)');
+    glow.addColorStop(0.6, 'rgba(255, 255, 255, 0.0)');
+    glow.addColorStop(1, 'rgba(2, 6, 23, 0.24)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, slideW, slideH);
+  }
+
+  // Optional outer hairline matte frame
+  if (style.addBorder) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 2.5;
+    drawRoundedRect(ctx, 20, 20, slideW - 40, slideH - 40, 32);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+async function renderFramedCarouselSlides(
+  post: PostData,
+  platform: CarouselPlatform,
+  aspect: CarouselAspect,
+  style: CarouselStyleOptions
+): Promise<CarouselSlide[]> {
+  const slideW = SLIDE_W;
+  const slideH = aspect === '1:1' ? 1080 : SLIDE_H;
+  const forceTwoSlides = platform === 'x';
+  const frameColors = resolveFrameBorderColors(style);
+
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    await document.fonts.ready;
+  }
+
+  const avatarImg = style.showAuthorHeader ? await loadCorsSafeImage(post.authorAvatar) : null;
+
+  const sansFont = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  const serifFont = 'Merriweather, Georgia, serif';
+  const monoFont = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+
+  // Floating dark card dimensions inside generous colored padding
+  const pad = 58;
+  const cardX = pad;
+  const cardY = pad;
+  const cardW = slideW - pad * 2;
+  const cardH = slideH - pad * 2;
+  const contentX = cardX + 46;
+  const textMaxWidth = cardW - 92;
+
+  const hasTags = style.showTags && Boolean(post.tags && post.tags.length > 0);
+  const topSwitchOffset = style.showTopSwitchBar ? 68 : 0;
+  const authorOffset = style.showAuthorHeader ? 98 : 0;
+  const footerReserve = style.showSwipeButton ? 84 : 30;
+  const tagsReserve = hasTags ? 40 : 0;
+
+  const { ctx: measureCtx } = createHiResCanvas(slideW, slideH);
+  const polishedBlocks = parseContentBlocks(post.polishedContent || '(No polished content yet)');
+  const polishedTitle =
+    style.showTitle && post.title?.trim() && post.title.trim() !== post.id ? post.title.trim() : '';
+
+  const isLongPolished = (post.polishedContent || '').length > 900;
+  const initialPolishedFontSize =
+    aspect === '1:1' ? (isLongPolished ? 21 : 24) : isLongPolished ? 24 : 27;
+  const polishedTitleHeight = polishedTitle ? 74 : 0;
+
+  const polishedStartOffset = 38 + topSwitchOffset + authorOffset;
+  const polishedBodyAreaHeight = Math.max(
+    200,
+    cardH - polishedStartOffset - polishedTitleHeight - footerReserve - tagsReserve
+  );
+
+  let polishedFontSize = initialPolishedFontSize;
+  let polishedPages: PositionedLine[][];
+  if (forceTwoSlides) {
+    const fitted = fitBlocksToSinglePage(
+      measureCtx,
+      polishedBlocks,
+      textMaxWidth,
+      polishedBodyAreaHeight,
+      initialPolishedFontSize,
+      15,
+      sansFont,
+      monoFont
+    );
+    polishedFontSize = fitted.fontSize;
+    polishedPages = [fitted.pageLines];
+  } else {
+    const polishedLines = layoutBlocks(
+      measureCtx,
+      polishedBlocks,
+      textMaxWidth,
+      polishedFontSize,
+      sansFont,
+      monoFont
+    );
+    polishedPages = paginateLines(polishedLines, polishedBodyAreaHeight);
+  }
+
+  // Raw Human Thinking measurement
+  const rawBlocks = parseContentBlocks(post.rawContent || '(No raw thoughts captured yet)');
+  const isLongRaw = (post.rawContent || '').length > 950;
+  const initialRawFontSize = aspect === '1:1' ? (isLongRaw ? 19 : 21) : isLongRaw ? 21 : 23;
+  const rawHeaderBlockH = 74 + (style.showRawMetadata ? 68 : 0);
+  const rawStartOffset = 38 + topSwitchOffset + rawHeaderBlockH;
+  const rawBodyAreaHeight = Math.max(220, cardH - rawStartOffset - footerReserve);
+
+  let rawFontSize = initialRawFontSize;
+  let rawPages: PositionedLine[][];
+  if (forceTwoSlides) {
+    const fittedRaw = fitBlocksToSinglePage(
+      measureCtx,
+      rawBlocks,
+      textMaxWidth,
+      rawBodyAreaHeight,
+      initialRawFontSize,
+      14,
+      monoFont,
+      monoFont
+    );
+    rawFontSize = fittedRaw.fontSize;
+    rawPages = [fittedRaw.pageLines];
+  } else {
+    const rawLines = layoutBlocks(
+      measureCtx,
+      rawBlocks,
+      textMaxWidth,
+      rawFontSize,
+      monoFont,
+      monoFont
+    );
+    rawPages = paginateLines(rawLines, rawBodyAreaHeight);
+  }
+
+  const totalSlides = polishedPages.length + rawPages.length;
+  const slides: CarouselSlide[] = [];
+
+  const drawFloatingCardShell = (
+    ctx: CanvasRenderingContext2D,
+    fillHex: string
+  ) => {
+    ctx.save();
+    if (style.cardShadow) {
+      ctx.shadowColor = 'rgba(2, 6, 23, 0.45)';
+      ctx.shadowBlur = 46;
+      ctx.shadowOffsetY = 18;
+    }
+    ctx.fillStyle = fillHex;
+    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 30);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.lineWidth = 2;
+    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 30);
+    ctx.stroke();
+
+    if (style.showLeftAccentStripe) {
+      ctx.save();
+      ctx.fillStyle = frameColors.accent;
+      drawRoundedRect(ctx, cardX + 2, cardY + 28, 6, cardH - 56, 3);
+      ctx.fill();
+      ctx.restore();
+    }
+  };
+
+  const drawFramedTopSwitch = (
+    ctx: CanvasRenderingContext2D,
+    activeSide: 'polished' | 'raw',
+    pageNum: number
+  ) => {
+    const barY = cardY + 30;
+    const barH = 48;
+    ctx.fillStyle = '#141418';
+    drawRoundedRect(ctx, contentX, barY, textMaxWidth, barH, 14);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.09)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+
+    if (activeSide === 'polished') {
+      ctx.fillStyle = frameColors.accent;
+      drawRoundedRect(ctx, contentX + 5, barY + 5, 310, barH - 10, 10);
+      ctx.fill();
+
+      ctx.fillStyle = frameColors.contrastText;
+      ctx.font = `700 18px ${sansFont}`;
+      ctx.fillText('1. AI Polished Post', contentX + 5 + 155, barY + barH / 2);
+
+      ctx.fillStyle = '#A1A1AA';
+      ctx.font = `600 17px ${sansFont}`;
+      ctx.fillText('2. Original Human Thinking →', contentX + 530, barY + barH / 2);
+    } else {
+      ctx.fillStyle = '#A1A1AA';
+      ctx.font = `600 17px ${sansFont}`;
+      ctx.fillText('← 1. AI Polished Post', contentX + 160, barY + barH / 2);
+
+      ctx.fillStyle = '#D97706';
+      drawRoundedRect(ctx, contentX + 336, barY + 5, 390, barH - 10, 10);
+      ctx.fill();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `700 18px ${sansFont}`;
+      ctx.fillText('2. Original Human Thinking', contentX + 336 + 195, barY + barH / 2);
+    }
+
+    // Counter pill
+    ctx.fillStyle = '#27272A';
+    drawRoundedRect(ctx, contentX + textMaxWidth - 104, barY + 9, 96, 30, 15);
+    ctx.fill();
+    ctx.fillStyle = '#F4F4F5';
+    ctx.font = `700 16px ${monoFont}`;
+    ctx.fillText(`${pageNum} / ${totalSlides}`, contentX + textMaxWidth - 56, barY + barH / 2);
+    ctx.textAlign = 'left';
+  };
+
+  const drawFramedBottomFooter = (
+    ctx: CanvasRenderingContext2D,
+    label: string,
+    showButton: boolean
+  ) => {
+    const lineY = cardY + cardH - 78;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(contentX, lineY);
+    ctx.lineTo(contentX + textMaxWidth, lineY);
+    ctx.stroke();
+
+    const rowY = lineY + 34;
+    ctx.fillStyle = '#A1A1AA';
+    ctx.font = `600 18px ${sansFont}`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, contentX, rowY);
+
+    if (showButton) {
+      const btnW = 140;
+      const btnH = 40;
+      const btnX = contentX + textMaxWidth - btnW;
+      const btnY = rowY - btnH / 2;
+
+      const btnGrad = ctx.createLinearGradient(btnX, btnY, btnX + btnW, btnY);
+      btnGrad.addColorStop(0, frameColors.start);
+      btnGrad.addColorStop(1, frameColors.end);
+      ctx.fillStyle = btnGrad;
+      drawRoundedRect(ctx, btnX, btnY, btnW, btnH, 12);
+      ctx.fill();
+
+      ctx.fillStyle = frameColors.contrastText;
+      ctx.font = `700 17px ${sansFont}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('Swipe  →', btnX + btnW / 2, rowY + 1);
+      ctx.textAlign = 'left';
+    }
+  };
+
+  // RENDER FRAMED POLISHED SLIDES
+  polishedPages.forEach((pageLines, idx) => {
+    const pageNum = idx + 1;
+    const { canvas, ctx } = createHiResCanvas(slideW, slideH);
+
+    drawFramedBackdrop(ctx, slideW, slideH, frameColors, style);
+    drawFloatingCardShell(ctx, '#09090B');
+
+    if (style.showTopSwitchBar) {
+      drawFramedTopSwitch(ctx, 'polished', pageNum);
+    }
+
+    let cursorY = cardY + 38 + topSwitchOffset;
+
+    if (style.showAuthorHeader) {
+      drawAvatar(
+        ctx,
+        avatarImg,
+        post.authorName,
+        contentX + 34,
+        cursorY + 34,
+        34,
+        frameColors.accent,
+        style.portraitEffect
+      );
+
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `700 26px ${sansFont}`;
+      ctx.fillText(post.authorName || 'Author', contentX + 86, cursorY + 29);
+
+      if (post.authorHandle) {
+        const nameW = ctx.measureText(post.authorName || 'Author').width;
+        ctx.fillStyle = '#71717A';
+        ctx.font = `500 19px ${monoFont}`;
+        ctx.fillText(post.authorHandle, Math.min(contentX + 98 + nameW, contentX + textMaxWidth - 160), cursorY + 29);
+      }
+
+      if (post.authorTitle) {
+        ctx.fillStyle = '#A1A1AA';
+        ctx.font = `400 18px ${sansFont}`;
+        let headline = post.authorTitle;
+        while (headline.length > 10 && ctx.measureText(headline).width > textMaxWidth - 96) {
+          headline = headline.slice(0, -4) + '...';
+        }
+        ctx.fillText(headline, contentX + 86, cursorY + 60);
+      }
+
+      cursorY += authorOffset;
+    }
+
+    if (idx === 0 && polishedTitle) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `700 30px ${serifFont}`;
+      ctx.textBaseline = 'top';
+      let titleText = polishedTitle;
+      while (titleText.length > 8 && ctx.measureText(titleText).width > textMaxWidth) {
+        titleText = titleText.slice(0, -4) + '...';
+      }
+      ctx.fillText(titleText, contentX, cursorY);
+      cursorY += 50;
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(contentX, cursorY);
+      ctx.lineTo(contentX + textMaxWidth, cursorY);
+      ctx.stroke();
+      cursorY += 22;
+    }
+
+    drawLinesOnCanvas(
+      ctx,
+      pageLines,
+      contentX,
+      cursorY,
+      textMaxWidth,
+      polishedFontSize,
+      sansFont,
+      monoFont,
+      {
+        textColor: '#F4F4F5',
+        headingColor: frameColors.accent,
+        accentColor: frameColors.accent,
+        quoteBarColor: frameColors.accent,
+        codeBg: '#18181B',
+        codeColor: '#FDE68A',
+        dividerColor: 'rgba(255, 255, 255, 0.14)',
+      }
+    );
+
+    if (idx === polishedPages.length - 1 && hasTags) {
+      ctx.font = `600 18px ${sansFont}`;
+      ctx.fillStyle = frameColors.accent;
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(post.tags.slice(0, 5).join('   '), contentX, cardY + cardH - (style.showSwipeButton ? 94 : 30));
+    }
+
+    if (style.showSwipeButton) {
+      const footerLabel =
+        idx < polishedPages.length - 1
+          ? 'Continue reading AI Polished Post'
+          : platform === 'x'
+          ? 'Next image: Unfiltered human draft'
+          : 'Next slide: Unfiltered human draft';
+      drawFramedBottomFooter(ctx, footerLabel, true);
+    }
+
+    slides.push({
+      dataUrl: canvas.toDataURL('image/png'),
+      label: polishedPages.length > 1 ? `AI Polished Post (${idx + 1}/${polishedPages.length})` : 'AI Polished Post',
+      kind: 'polished',
+      pageNumber: pageNum,
+      width: slideW,
+      height: slideH,
+    });
+  });
+
+  // RENDER FRAMED RAW HUMAN THINKING SLIDES
+  rawPages.forEach((pageLines, idx) => {
+    const pageNum = polishedPages.length + idx + 1;
+    const { canvas, ctx } = createHiResCanvas(slideW, slideH);
+
+    drawFramedBackdrop(ctx, slideW, slideH, frameColors, style);
+    drawFloatingCardShell(ctx, '#12100E');
+
+    if (style.showTopSwitchBar) {
+      drawFramedTopSwitch(ctx, 'raw', pageNum);
+    }
+
+    let cursorY = cardY + 38 + topSwitchOffset;
+
+    // Warm obsidian card header
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+    drawRoundedRect(ctx, contentX, cursorY, 44, 44, 12);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.4)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.font = `22px ${sansFont}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🧠', contentX + 22, cursorY + 23);
+    ctx.textAlign = 'left';
+
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#FEF3C7';
+    ctx.font = `700 20px ${sansFont}`;
+    ctx.fillText('ORIGINAL HUMAN THINKING', contentX + 58, cursorY + 2);
+
+    ctx.fillStyle = 'rgba(253, 230, 138, 0.72)';
+    ctx.font = `400 16px ${sansFont}`;
+    ctx.fillText('Raw notes, mind maps, drafts & resources', contentX + 58, cursorY + 28);
+
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+    drawRoundedRect(ctx, contentX + textMaxWidth - 134, cursorY + 5, 134, 32, 10);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.4)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#FCD34D';
+    ctx.font = `600 14px ${sansFont}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Unedited draft', contentX + textMaxWidth - 67, cursorY + 21);
+    ctx.textAlign = 'left';
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(contentX, cursorY + 60);
+    ctx.lineTo(contentX + textMaxWidth, cursorY + 60);
+    ctx.stroke();
+
+    cursorY += 74;
+
+    if (style.showRawMetadata) {
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.11)';
+      drawRoundedRect(ctx, contentX, cursorY, textMaxWidth, 48, 12);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      const stripCenterY = cursorY + 24;
+      const originDateText = post.rawNoteDate?.trim() || 'Captured raw draft';
+      ctx.fillStyle = '#FDE68A';
+      ctx.font = `600 16px ${monoFont}`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`🕒 ${originDateText}`, contentX + 16, stripCenterY);
+
+      const dateW = ctx.measureText(`🕒 ${originDateText}`).width;
+      const rawContext = post.rawNoteContext?.trim();
+      if (rawContext) {
+        const contextX = contentX + 16 + dateW + 20;
+        const maxCtxW = contentX + textMaxWidth - 16 - contextX;
+        if (maxCtxW > 110) {
+          ctx.fillStyle = '#FCD34D';
+          ctx.font = `italic 16px ${sansFont}`;
+          let ctxDisplay = `•  ${rawContext}`;
+          while (ctxDisplay.length > 8 && ctx.measureText(ctxDisplay).width > maxCtxW) {
+            ctxDisplay = ctxDisplay.slice(0, -4) + '...';
+          }
+          ctx.fillText(ctxDisplay, contextX, stripCenterY);
+        }
+      }
+      cursorY += 68;
+    }
+
+    drawLinesOnCanvas(
+      ctx,
+      pageLines,
+      contentX,
+      cursorY,
+      textMaxWidth,
+      rawFontSize,
+      monoFont,
+      monoFont,
+      {
+        textColor: '#F5F5F4',
+        headingColor: '#FBBF24',
+        accentColor: '#F59E0B',
+        quoteBarColor: '#F59E0B',
+        codeBg: '#292524',
+        codeColor: '#FDE68A',
+        dividerColor: 'rgba(255, 255, 255, 0.14)',
+      }
+    );
+
+    if (style.showSwipeButton) {
+      const hasMoreRaw = idx < rawPages.length - 1;
+      const footerLabel = hasMoreRaw
+        ? 'Continue reading raw notes'
+        : `Original Thinking  •  ${post.authorName || 'Author'}${post.authorHandle ? ` (${post.authorHandle})` : ''}`;
+      drawFramedBottomFooter(ctx, footerLabel, hasMoreRaw);
+    }
+
+    slides.push({
+      dataUrl: canvas.toDataURL('image/png'),
+      label: rawPages.length > 1 ? `Original Human Thinking (${idx + 1}/${rawPages.length})` : 'Original Human Thinking',
+      kind: 'raw',
+      pageNumber: pageNum,
+      width: slideW,
+      height: slideH,
+    });
+  });
+
+  return slides;
+}
+
 /**
  * Renders carousel slides (Polished + Raw Human Origin, auto-paginated if long)
  * as high-resolution PNG Data URLs for LinkedIn PDF or X multi-image carousels.
@@ -1220,6 +1945,11 @@ export async function renderCarouselSlides(
     ...DEFAULT_CAROUSEL_STYLE,
     ...(options.style || {}),
   };
+
+  if (style.themeId === 'framed') {
+    return renderFramedCarouselSlides(post, platform, aspect, style);
+  }
+
   const theme = CAROUSEL_THEMES[style.themeId] || CAROUSEL_THEMES.editorial;
 
   const slideW = SLIDE_W;
