@@ -72,6 +72,7 @@ export interface CarouselStyleOptions {
   customFrameColor: string;
   frameSurface: FrameSurfaceMode;
   nativeSurface: FrameSurfaceMode;
+  showNativeDateTime: boolean;
   backgroundTexture: CarouselBackgroundTexture;
   textAlign: CarouselHorizontalAlign;
   verticalAlign: CarouselVerticalAlign;
@@ -97,6 +98,7 @@ export const DEFAULT_CAROUSEL_STYLE: CarouselStyleOptions = {
   customFrameColor: '#38BDF8',
   frameSurface: 'dark',
   nativeSurface: 'light',
+  showNativeDateTime: false,
   backgroundTexture: 'dots',
   textAlign: 'left',
   verticalAlign: 'top',
@@ -2238,22 +2240,6 @@ async function renderFramedCarouselSlides(
   return slides;
 }
 
-function drawThreeDotsIcon(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  color: string
-) {
-  ctx.save();
-  ctx.fillStyle = color;
-  [-9, 0, 9].forEach((dx) => {
-    ctx.beginPath();
-    ctx.arc(cx + dx, cy, 2.5, 0, Math.PI * 2);
-    ctx.fill();
-  });
-  ctx.restore();
-}
-
 function drawVectorGlobe(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -2276,134 +2262,6 @@ function drawVectorGlobe(
   ctx.moveTo(cx - r, cy);
   ctx.lineTo(cx + r, cy);
   ctx.stroke();
-  ctx.restore();
-}
-
-function drawNativeActionIcon(
-  ctx: CanvasRenderingContext2D,
-  kind: 'like-li' | 'comment-li' | 'repost' | 'send-li' | 'reply-x' | 'heart-x' | 'bookmark-x' | 'share-x',
-  cx: number,
-  cy: number,
-  color: string
-) {
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.fillStyle = color;
-  ctx.lineWidth = 1.8;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  if (kind === 'like-li') {
-    // Simple thumbs-up outline
-    ctx.beginPath();
-    ctx.moveTo(cx - 8, cy - 1);
-    ctx.lineTo(cx - 4, cy - 1);
-    ctx.lineTo(cx - 4, cy + 8);
-    ctx.lineTo(cx - 8, cy + 8);
-    ctx.closePath();
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(cx - 4, cy - 1);
-    ctx.lineTo(cx - 1, cy - 8);
-    ctx.quadraticCurveTo(cx + 2, cy - 9, cx + 2, cy - 5);
-    ctx.lineTo(cx + 1, cy - 2);
-    ctx.lineTo(cx + 7, cy - 2);
-    ctx.quadraticCurveTo(cx + 9, cy - 2, cx + 8, cy + 1);
-    ctx.lineTo(cx + 7, cy + 6);
-    ctx.quadraticCurveTo(cx + 6, cy + 8, cx + 4, cy + 8);
-    ctx.lineTo(cx - 4, cy + 8);
-    ctx.stroke();
-  } else if (kind === 'comment-li' || kind === 'reply-x') {
-    // Speech bubble
-    ctx.beginPath();
-    ctx.moveTo(cx - 8, cy - 6);
-    ctx.lineTo(cx + 8, cy - 6);
-    ctx.quadraticCurveTo(cx + 10, cy - 6, cx + 10, cy - 4);
-    ctx.lineTo(cx + 10, cy + 4);
-    ctx.quadraticCurveTo(cx + 10, cy + 6, cx + 8, cy + 6);
-    ctx.lineTo(cx - 1, cy + 6);
-    ctx.lineTo(cx - 6, cy + 10);
-    ctx.lineTo(cx - 6, cy + 6);
-    ctx.lineTo(cx - 8, cy + 6);
-    ctx.quadraticCurveTo(cx - 10, cy + 6, cx - 10, cy + 4);
-    ctx.lineTo(cx - 10, cy - 4);
-    ctx.quadraticCurveTo(cx - 10, cy - 6, cx - 8, cy - 6);
-    ctx.closePath();
-    ctx.stroke();
-  } else if (kind === 'repost') {
-    // Two cycling arrows
-    ctx.beginPath();
-    ctx.moveTo(cx - 8, cy - 2);
-    ctx.lineTo(cx - 8, cy - 5);
-    ctx.quadraticCurveTo(cx - 8, cy - 7, cx - 5, cy - 7);
-    ctx.lineTo(cx + 6, cy - 7);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx + 3, cy - 10);
-    ctx.lineTo(cx + 7, cy - 7);
-    ctx.lineTo(cx + 3, cy - 4);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(cx + 8, cy + 2);
-    ctx.lineTo(cx + 8, cy + 5);
-    ctx.quadraticCurveTo(cx + 8, cy + 7, cx + 5, cy + 7);
-    ctx.lineTo(cx - 6, cy + 7);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx - 3, cy + 4);
-    ctx.lineTo(cx - 7, cy + 7);
-    ctx.lineTo(cx - 3, cy + 10);
-    ctx.stroke();
-  } else if (kind === 'send-li') {
-    // Paper plane
-    ctx.beginPath();
-    ctx.moveTo(cx - 9, cy - 2);
-    ctx.lineTo(cx + 9, cy - 8);
-    ctx.lineTo(cx + 3, cy + 9);
-    ctx.lineTo(cx - 1, cy + 2);
-    ctx.closePath();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx - 1, cy + 2);
-    ctx.lineTo(cx + 9, cy - 8);
-    ctx.stroke();
-  } else if (kind === 'heart-x') {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy + 8);
-    ctx.bezierCurveTo(cx - 11, cy + 1, cx - 10, cy - 8, cx - 4, cy - 8);
-    ctx.bezierCurveTo(cx - 1, cy - 8, cx, cy - 5, cx, cy - 4);
-    ctx.bezierCurveTo(cx, cy - 5, cx + 1, cy - 8, cx + 4, cy - 8);
-    ctx.bezierCurveTo(cx + 10, cy - 8, cx + 11, cy + 1, cx, cy + 8);
-    ctx.stroke();
-  } else if (kind === 'bookmark-x') {
-    ctx.beginPath();
-    ctx.moveTo(cx - 6, cy - 9);
-    ctx.lineTo(cx + 6, cy - 9);
-    ctx.lineTo(cx + 6, cy + 9);
-    ctx.lineTo(cx, cy + 4);
-    ctx.lineTo(cx - 6, cy + 9);
-    ctx.closePath();
-    ctx.stroke();
-  } else if (kind === 'share-x') {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy + 3);
-    ctx.lineTo(cx, cy - 9);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx - 4, cy - 5);
-    ctx.lineTo(cx, cy - 9);
-    ctx.lineTo(cx + 4, cy - 5);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx - 8, cy + 1);
-    ctx.lineTo(cx - 8, cy + 8);
-    ctx.lineTo(cx + 8, cy + 8);
-    ctx.lineTo(cx + 8, cy + 1);
-    ctx.stroke();
-  }
-
   ctx.restore();
 }
 
@@ -2534,7 +2392,7 @@ async function renderNativeCarouselSlides(
 
   const topSwitchOffset = style.showTopSwitchBar ? 64 : 0;
   const authorOffset = style.showAuthorHeader ? (platform === 'linkedin' ? 114 : 102) : 0;
-  const footerReserve = style.showSwipeButton ? (platform === 'linkedin' ? 132 : 124) : 44;
+  const footerReserve = style.showNativeDateTime || style.showSwipeButton ? 82 : 44;
   const hasTags = style.showTags && Boolean(post.tags && post.tags.length > 0);
   const tagsReserve = hasTags ? 46 : 0;
 
@@ -2730,7 +2588,7 @@ async function renderNativeCarouselSlides(
     );
 
     const textX = padX + avatarR * 2 + 18;
-    const maxMetaW = padX + contentWidth - 48 - textX;
+    const maxMetaW = padX + contentWidth - 16 - textX;
     ctx.textBaseline = 'alphabetic';
 
     if (platform === 'linkedin') {
@@ -2758,7 +2616,7 @@ async function renderNativeCarouselSlides(
 
       const subTimeText = isRawSlide && post.rawNoteDate?.trim()
         ? `${post.rawNoteDate.trim()}  •  `
-        : 'Now  •  ';
+        : 'Public  •  ';
       ctx.fillStyle = tokens.textSecondary;
       ctx.font = `400 17px ${nativeSans}`;
       const timeY = post.authorTitle ? startY + 80 : startY + 56;
@@ -2776,8 +2634,6 @@ async function renderNativeCarouselSlides(
       ctx.font = `400 21px ${nativeSans}`;
       ctx.fillText(handle, textX, startY + 60);
     }
-
-    drawThreeDotsIcon(ctx, padX + contentWidth - 18, startY + 22, tokens.textSecondary);
   };
 
   const drawNativeFooter = (
@@ -2786,51 +2642,14 @@ async function renderNativeCarouselSlides(
     pageNum: number,
     isRawSlide: boolean
   ) => {
-    const footerTop = slideH - (platform === 'linkedin' ? 124 : 116);
+    const showTimestamp = style.showNativeDateTime;
+    const showNextPill = style.showSwipeButton && hasMore;
+    if (!showTimestamp && !showNextPill) return;
 
-    if (platform === 'linkedin') {
-      // Reaction dots + optional "Continue ->" / "Swipe ->" action pill
-      const rxY = footerTop + 16;
-      const reactionColors = ['#0A66C2', '#DF704D', '#44712E'];
-      reactionColors.forEach((col, i) => {
-        ctx.save();
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.arc(padX + 10 + i * 16, rxY, 9.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = tokens.canvasBg;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.restore();
-      });
+    const divY = slideH - 78;
+    const rowY = slideH - 50;
 
-      ctx.fillStyle = tokens.textSecondary;
-      ctx.font = `400 17px ${nativeSans}`;
-      ctx.textBaseline = 'middle';
-      ctx.fillText(
-        isRawSlide ? 'Original Human Thinking  •  Raw draft' : 'AI Polished Post  •  LinkedIn PDF',
-        padX + 64,
-        rxY + 1
-      );
-
-      if (hasMore) {
-        const pillW = 148;
-        const pillH = 34;
-        const pillX = padX + contentWidth - pillW;
-        const pillY = rxY - pillH / 2;
-        ctx.fillStyle = tokens.accent;
-        drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 17);
-        ctx.fill();
-
-        ctx.fillStyle = tokens.swipeBtnText;
-        ctx.font = `700 16px ${nativeSans}`;
-        ctx.textAlign = 'center';
-        ctx.fillText(`Slide ${pageNum + 1}  →`, pillX + pillW / 2, rxY + 1);
-        ctx.textAlign = 'left';
-      }
-
-      // Hairline divider
-      const divY = footerTop + 44;
+    if (showTimestamp) {
       ctx.strokeStyle = tokens.divider;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -2838,74 +2657,36 @@ async function renderNativeCarouselSlides(
       ctx.lineTo(padX + contentWidth, divY);
       ctx.stroke();
 
-      // 4 Native LinkedIn action buttons
-      const actions: Array<{ label: string; icon: 'like-li' | 'comment-li' | 'repost' | 'send-li' }> = [
-        { label: 'Like', icon: 'like-li' },
-        { label: 'Comment', icon: 'comment-li' },
-        { label: 'Repost', icon: 'repost' },
-        { label: 'Send', icon: 'send-li' },
-      ];
-      const actionY = divY + 34;
-      const colW = contentWidth / actions.length;
-      actions.forEach((act, idx) => {
-        const centerX = padX + colW * idx + colW / 2;
-        drawNativeActionIcon(ctx, act.icon, centerX - 34, actionY, tokens.textSecondary);
-        ctx.fillStyle = tokens.textSecondary;
-        ctx.font = `600 19px ${nativeSans}`;
-        ctx.textBaseline = 'middle';
-        ctx.textAlign = 'left';
-        ctx.fillText(act.label, centerX - 16, actionY + 1);
-      });
-    } else {
-      // Native X timestamp row
-      const metaY = footerTop + 14;
       ctx.fillStyle = tokens.textSecondary;
       ctx.font = `400 19px ${nativeSans}`;
       ctx.textBaseline = 'middle';
-      const tsLabel = isRawSlide && post.rawNoteDate?.trim()
-        ? `${post.rawNoteDate.trim()}  ·  Original Human Thinking`
-        : `${formatNativeXTimestamp(post.createdAt)}  ·  Original Thinking`;
-      ctx.fillText(tsLabel, padX, metaY);
+      ctx.textAlign = 'left';
+      const tsLabel =
+        isRawSlide && post.rawNoteDate?.trim()
+          ? post.rawNoteDate.trim()
+          : formatNativeXTimestamp(post.createdAt);
+      ctx.fillText(tsLabel, padX, rowY);
+    }
 
-      if (hasMore) {
-        const pillW = 148;
-        const pillH = 34;
-        const pillX = padX + contentWidth - pillW;
-        const pillY = metaY - pillH / 2;
-        ctx.fillStyle = tokens.accent;
-        drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 17);
-        ctx.fill();
+    if (showNextPill) {
+      const pillW = 148;
+      const pillH = 34;
+      const pillX = padX + contentWidth - pillW;
+      const pillY = rowY - pillH / 2;
+      ctx.fillStyle = tokens.accent;
+      drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 17);
+      ctx.fill();
 
-        ctx.fillStyle = tokens.swipeBtnText;
-        ctx.font = `700 16px ${nativeSans}`;
-        ctx.textAlign = 'center';
-        ctx.fillText(`Image ${pageNum + 1}  →`, pillX + pillW / 2, metaY + 1);
-        ctx.textAlign = 'left';
-      }
-
-      // Hairline divider
-      const divY = footerTop + 42;
-      ctx.strokeStyle = tokens.divider;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(padX, divY);
-      ctx.lineTo(padX + contentWidth, divY);
-      ctx.stroke();
-
-      // Native X engagement icons row
-      const xIcons: Array<'reply-x' | 'repost' | 'heart-x' | 'bookmark-x' | 'share-x'> = [
-        'reply-x',
-        'repost',
-        'heart-x',
-        'bookmark-x',
-        'share-x',
-      ];
-      const iconY = divY + 32;
-      const step = contentWidth / xIcons.length;
-      xIcons.forEach((iconKind, idx) => {
-        const ix = padX + step * idx + step * 0.25;
-        drawNativeActionIcon(ctx, iconKind, ix, iconY, tokens.textSecondary);
-      });
+      ctx.fillStyle = tokens.swipeBtnText;
+      ctx.font = `700 16px ${nativeSans}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        platform === 'x' ? `Image ${pageNum + 1}  →` : `Slide ${pageNum + 1}  →`,
+        pillX + pillW / 2,
+        rowY + 1
+      );
+      ctx.textAlign = 'left';
     }
   };
 
@@ -2980,9 +2761,7 @@ async function renderNativeCarouselSlides(
       ctx.restore();
     }
 
-    if (style.showSwipeButton) {
-      drawNativeFooter(ctx, pageNum < totalSlides, pageNum, false);
-    }
+    drawNativeFooter(ctx, pageNum < totalSlides, pageNum, false);
 
     slides.push({
       dataUrl: canvas.toDataURL('image/png'),
@@ -3074,9 +2853,7 @@ async function renderNativeCarouselSlides(
       }
     );
 
-    if (style.showSwipeButton) {
-      drawNativeFooter(ctx, idx < rawPages.length - 1, pageNum, true);
-    }
+    drawNativeFooter(ctx, idx < rawPages.length - 1, pageNum, true);
 
     slides.push({
       dataUrl: canvas.toDataURL('image/png'),

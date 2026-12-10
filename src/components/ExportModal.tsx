@@ -735,6 +735,25 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                                 </button>
                               ))}
                             </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateCarouselStyle({
+                                  showNativeDateTime: !carouselStyle.showNativeDateTime,
+                                })
+                              }
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border transition whitespace-nowrap shrink-0 ${
+                                carouselStyle.showNativeDateTime
+                                  ? 'bg-teal-50 border-teal-300 text-teal-900'
+                                  : 'bg-[#FCFBF8] border-stone-200 text-stone-500 hover:text-stone-800'
+                              }`}
+                            >
+                              {carouselStyle.showNativeDateTime && (
+                                <Check className="w-2.5 h-2.5 text-teal-700 shrink-0" aria-hidden="true" />
+                              )}
+                              <span>Date &amp; Time</span>
+                            </button>
+
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-100 border border-stone-200 text-[10px] font-medium text-stone-600 whitespace-nowrap shrink-0">
                               {carouselPlatform === 'linkedin'
                                 ? `Matches LinkedIn ${carouselStyle.nativeSurface === 'dark' ? 'Dark' : 'Light'} feed post`
