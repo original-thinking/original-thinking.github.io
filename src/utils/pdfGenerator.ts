@@ -4,7 +4,7 @@ import { createZipBlob, dataUrlToUint8Array, triggerDownload } from './zipGenera
 
 export type CarouselPlatform = 'linkedin' | 'x';
 export type CarouselAspect = '4:5' | '1:1';
-export type CarouselThemeId = 'editorial' | 'midnight' | 'ocean' | 'botanical' | 'mono' | 'framed';
+export type CarouselThemeId = 'editorial' | 'midnight' | 'ocean' | 'botanical' | 'mono' | 'framed' | 'native';
 export type CarouselBackgroundTexture = 'dots' | 'grid' | 'clean';
 export type FrameBorderColorId = 'sky' | 'sunset' | 'violet' | 'mint' | 'amber' | 'slate' | 'custom';
 
@@ -71,6 +71,7 @@ export interface CarouselStyleOptions {
   frameBorderColorId: FrameBorderColorId;
   customFrameColor: string;
   frameSurface: FrameSurfaceMode;
+  nativeSurface: FrameSurfaceMode;
   backgroundTexture: CarouselBackgroundTexture;
   textAlign: CarouselHorizontalAlign;
   verticalAlign: CarouselVerticalAlign;
@@ -95,6 +96,7 @@ export const DEFAULT_CAROUSEL_STYLE: CarouselStyleOptions = {
   frameBorderColorId: 'sky',
   customFrameColor: '#38BDF8',
   frameSurface: 'dark',
+  nativeSurface: 'light',
   backgroundTexture: 'dots',
   textAlign: 'left',
   verticalAlign: 'top',
@@ -498,6 +500,57 @@ export const CAROUSEL_THEMES: Record<CarouselThemeId, CarouselThemePalette> = {
     rawFooterBg: '#1C1917',
     rawFooterBorder: 'rgba(255, 255, 255, 0.12)',
     rawFooterText: '#E7E5E4',
+  },
+  native: {
+    id: 'native',
+    name: 'Native Post',
+    description: 'Native LinkedIn & X feed text post styling (Light & Dark)',
+    isDark: false,
+    swatchPrimary: '#FFFFFF',
+    swatchSecondary: '#0A66C2',
+    canvasBg: '#FFFFFF',
+    patternColor: 'rgba(0, 0, 0, 0.05)',
+    frameBorderColor: '#E0DFDC',
+    topGradientStart: '#0A66C2',
+    topGradientEnd: '#1D9BF0',
+    switchBarBg: '#F3F2EF',
+    switchBarBorder: '#E0DFDC',
+    switchInactiveText: '#666666',
+    counterBg: '#EDF3F8',
+    counterText: '#0A66C2',
+    polishedAccent: '#0A66C2',
+    polishedCardBg: '#FFFFFF',
+    polishedCardBorder: '#E0DFDC',
+    polishedTitleColor: '#191919',
+    polishedTextColor: '#191919',
+    polishedHeadingColor: '#0A66C2',
+    polishedMutedColor: '#666666',
+    polishedCodeBg: '#F3F2EF',
+    polishedCodeColor: '#191919',
+    polishedDividerColor: '#EBEBEB',
+    polishedFooterBg: '#F3F2EF',
+    polishedFooterText: '#191919',
+    rawActiveBg: '#191919',
+    rawAccent: '#0A66C2',
+    rawCardBg: '#FFFFFF',
+    rawCardBorder: '#E0DFDC',
+    rawBadgeBg: '#F3F2EF',
+    rawBadgeBorder: '#E0DFDC',
+    rawBadgeText: '#191919',
+    rawHeaderTitleColor: '#191919',
+    rawHeaderSubColor: '#666666',
+    rawMetaBg: '#F8F7F4',
+    rawMetaBorder: '#E0DFDC',
+    rawMetaText: '#191919',
+    rawMetaSubText: '#666666',
+    rawTextColor: '#191919',
+    rawHeadingColor: '#0A66C2',
+    rawCodeBg: '#F3F2EF',
+    rawCodeColor: '#191919',
+    rawDividerColor: '#EBEBEB',
+    rawFooterBg: '#F3F2EF',
+    rawFooterBorder: '#E0DFDC',
+    rawFooterText: '#191919',
   },
 };
 
@@ -2185,6 +2238,859 @@ async function renderFramedCarouselSlides(
   return slides;
 }
 
+function drawThreeDotsIcon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  color: string
+) {
+  ctx.save();
+  ctx.fillStyle = color;
+  [-9, 0, 9].forEach((dx) => {
+    ctx.beginPath();
+    ctx.arc(cx + dx, cy, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
+}
+
+function drawVectorGlobe(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  color: string
+) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, r * 0.46, r, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(cx - r, cy);
+  ctx.lineTo(cx + r, cy);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawNativeActionIcon(
+  ctx: CanvasRenderingContext2D,
+  kind: 'like-li' | 'comment-li' | 'repost' | 'send-li' | 'reply-x' | 'heart-x' | 'bookmark-x' | 'share-x',
+  cx: number,
+  cy: number,
+  color: string
+) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (kind === 'like-li') {
+    // Simple thumbs-up outline
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, cy - 1);
+    ctx.lineTo(cx - 4, cy - 1);
+    ctx.lineTo(cx - 4, cy + 8);
+    ctx.lineTo(cx - 8, cy + 8);
+    ctx.closePath();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, cy - 1);
+    ctx.lineTo(cx - 1, cy - 8);
+    ctx.quadraticCurveTo(cx + 2, cy - 9, cx + 2, cy - 5);
+    ctx.lineTo(cx + 1, cy - 2);
+    ctx.lineTo(cx + 7, cy - 2);
+    ctx.quadraticCurveTo(cx + 9, cy - 2, cx + 8, cy + 1);
+    ctx.lineTo(cx + 7, cy + 6);
+    ctx.quadraticCurveTo(cx + 6, cy + 8, cx + 4, cy + 8);
+    ctx.lineTo(cx - 4, cy + 8);
+    ctx.stroke();
+  } else if (kind === 'comment-li' || kind === 'reply-x') {
+    // Speech bubble
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, cy - 6);
+    ctx.lineTo(cx + 8, cy - 6);
+    ctx.quadraticCurveTo(cx + 10, cy - 6, cx + 10, cy - 4);
+    ctx.lineTo(cx + 10, cy + 4);
+    ctx.quadraticCurveTo(cx + 10, cy + 6, cx + 8, cy + 6);
+    ctx.lineTo(cx - 1, cy + 6);
+    ctx.lineTo(cx - 6, cy + 10);
+    ctx.lineTo(cx - 6, cy + 6);
+    ctx.lineTo(cx - 8, cy + 6);
+    ctx.quadraticCurveTo(cx - 10, cy + 6, cx - 10, cy + 4);
+    ctx.lineTo(cx - 10, cy - 4);
+    ctx.quadraticCurveTo(cx - 10, cy - 6, cx - 8, cy - 6);
+    ctx.closePath();
+    ctx.stroke();
+  } else if (kind === 'repost') {
+    // Two cycling arrows
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, cy - 2);
+    ctx.lineTo(cx - 8, cy - 5);
+    ctx.quadraticCurveTo(cx - 8, cy - 7, cx - 5, cy - 7);
+    ctx.lineTo(cx + 6, cy - 7);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx + 3, cy - 10);
+    ctx.lineTo(cx + 7, cy - 7);
+    ctx.lineTo(cx + 3, cy - 4);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx + 8, cy + 2);
+    ctx.lineTo(cx + 8, cy + 5);
+    ctx.quadraticCurveTo(cx + 8, cy + 7, cx + 5, cy + 7);
+    ctx.lineTo(cx - 6, cy + 7);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 3, cy + 4);
+    ctx.lineTo(cx - 7, cy + 7);
+    ctx.lineTo(cx - 3, cy + 10);
+    ctx.stroke();
+  } else if (kind === 'send-li') {
+    // Paper plane
+    ctx.beginPath();
+    ctx.moveTo(cx - 9, cy - 2);
+    ctx.lineTo(cx + 9, cy - 8);
+    ctx.lineTo(cx + 3, cy + 9);
+    ctx.lineTo(cx - 1, cy + 2);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 1, cy + 2);
+    ctx.lineTo(cx + 9, cy - 8);
+    ctx.stroke();
+  } else if (kind === 'heart-x') {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 8);
+    ctx.bezierCurveTo(cx - 11, cy + 1, cx - 10, cy - 8, cx - 4, cy - 8);
+    ctx.bezierCurveTo(cx - 1, cy - 8, cx, cy - 5, cx, cy - 4);
+    ctx.bezierCurveTo(cx, cy - 5, cx + 1, cy - 8, cx + 4, cy - 8);
+    ctx.bezierCurveTo(cx + 10, cy - 8, cx + 11, cy + 1, cx, cy + 8);
+    ctx.stroke();
+  } else if (kind === 'bookmark-x') {
+    ctx.beginPath();
+    ctx.moveTo(cx - 6, cy - 9);
+    ctx.lineTo(cx + 6, cy - 9);
+    ctx.lineTo(cx + 6, cy + 9);
+    ctx.lineTo(cx, cy + 4);
+    ctx.lineTo(cx - 6, cy + 9);
+    ctx.closePath();
+    ctx.stroke();
+  } else if (kind === 'share-x') {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 3);
+    ctx.lineTo(cx, cy - 9);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, cy - 5);
+    ctx.lineTo(cx, cy - 9);
+    ctx.lineTo(cx + 4, cy - 5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, cy + 1);
+    ctx.lineTo(cx - 8, cy + 8);
+    ctx.lineTo(cx + 8, cy + 8);
+    ctx.lineTo(cx + 8, cy + 1);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function formatNativeXTimestamp(iso?: string): string {
+  const parsed = iso ? new Date(iso) : new Date();
+  const date = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const timeStr = date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  const dateStr = date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  return `${timeStr} · ${dateStr}`;
+}
+
+async function renderNativeCarouselSlides(
+  post: PostData,
+  platform: CarouselPlatform,
+  aspect: CarouselAspect,
+  style: CarouselStyleOptions
+): Promise<CarouselSlide[]> {
+  const slideW = SLIDE_W;
+  const slideH = aspect === '1:1' ? 1080 : SLIDE_H;
+  const forceTwoSlides = platform === 'x';
+  const isDark = style.nativeSurface === 'dark';
+
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    await document.fonts.ready;
+  }
+
+  const avatarImg = style.showAuthorHeader ? await loadCorsSafeImage(post.authorAvatar) : null;
+
+  const nativeSans =
+    platform === 'linkedin'
+      ? '-apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+      : '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  const serifFont = 'Merriweather, Georgia, serif';
+  const monoFont = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+  const polishedBaseFont = resolveFontStack(style.polishedFont, nativeSans, serifFont, monoFont);
+  const rawBaseFont = resolveFontStack(style.rawFont, nativeSans, serifFont, monoFont);
+
+  const tokens =
+    platform === 'linkedin'
+      ? isDark
+        ? {
+            canvasBg: '#1B1F23',
+            cardBorder: '#38434F',
+            textPrimary: '#E9EAEA',
+            textSecondary: '#A1A6AB',
+            accent: '#70B5F9',
+            pillBg: '#282F36',
+            pillActiveBg: 'rgba(112, 181, 249, 0.16)',
+            pillBorder: '#38434F',
+            divider: '#303841',
+            codeBg: '#282F36',
+            codeColor: '#E9EAEA',
+            rawNoteBg: '#22272C',
+            rawNoteBorder: '#38434F',
+            rawAccent: '#FBBF24',
+            rawBadgeBg: 'rgba(245, 158, 11, 0.16)',
+            rawBadgeText: '#FCD34D',
+            swipeBtnText: '#1B1F23',
+          }
+        : {
+            canvasBg: '#FFFFFF',
+            cardBorder: '#E0DFDC',
+            textPrimary: '#191919',
+            textSecondary: '#666666',
+            accent: '#0A66C2',
+            pillBg: '#F3F2EF',
+            pillActiveBg: '#EDF3F8',
+            pillBorder: '#E0DFDC',
+            divider: '#EBEBEB',
+            codeBg: '#F3F2EF',
+            codeColor: '#191919',
+            rawNoteBg: '#F8F7F4',
+            rawNoteBorder: '#E0DFDC',
+            rawAccent: '#B45309',
+            rawBadgeBg: '#FEF3C7',
+            rawBadgeText: '#92400E',
+            swipeBtnText: '#FFFFFF',
+          }
+      : isDark
+      ? {
+          canvasBg: '#000000',
+          cardBorder: '#2F3336',
+          textPrimary: '#E7E9EA',
+          textSecondary: '#71767B',
+          accent: '#1D9BF0',
+          pillBg: '#16181C',
+          pillActiveBg: 'rgba(29, 155, 240, 0.16)',
+          pillBorder: '#2F3336',
+          divider: '#2F3336',
+          codeBg: '#16181C',
+          codeColor: '#E7E9EA',
+          rawNoteBg: '#16181C',
+          rawNoteBorder: '#2F3336',
+          rawAccent: '#F59E0B',
+          rawBadgeBg: 'rgba(245, 158, 11, 0.16)',
+          rawBadgeText: '#FCD34D',
+          swipeBtnText: '#FFFFFF',
+        }
+      : {
+          canvasBg: '#FFFFFF',
+          cardBorder: '#EFF3F4',
+          textPrimary: '#0F1419',
+          textSecondary: '#536471',
+          accent: '#1D9BF0',
+          pillBg: '#F7F9F9',
+          pillActiveBg: 'rgba(29, 155, 240, 0.12)',
+          pillBorder: '#CFD9DE',
+          divider: '#EFF3F4',
+          codeBg: '#F7F9F9',
+          codeColor: '#0F1419',
+          rawNoteBg: '#F7F9F9',
+          rawNoteBorder: '#CFD9DE',
+          rawAccent: '#D97706',
+          rawBadgeBg: 'rgba(245, 158, 11, 0.14)',
+          rawBadgeText: '#92400E',
+          swipeBtnText: '#FFFFFF',
+        };
+
+  const padX = platform === 'linkedin' ? 68 : 72;
+  const contentWidth = slideW - padX * 2;
+
+  const topSwitchOffset = style.showTopSwitchBar ? 64 : 0;
+  const authorOffset = style.showAuthorHeader ? (platform === 'linkedin' ? 114 : 102) : 0;
+  const footerReserve = style.showSwipeButton ? (platform === 'linkedin' ? 132 : 124) : 44;
+  const hasTags = style.showTags && Boolean(post.tags && post.tags.length > 0);
+  const tagsReserve = hasTags ? 46 : 0;
+
+  const { ctx: measureCtx } = createHiResCanvas(slideW, slideH);
+
+  // In Native Post mode, blend title smoothly into body as a bold opening hook if present
+  const rawTitle =
+    style.showTitle && post.title?.trim() && post.title.trim() !== post.id ? post.title.trim() : '';
+  const bodySource = (post.polishedContent || '(No polished content yet)').trim();
+  const shouldPrependHook =
+    Boolean(rawTitle) && !bodySource.toLowerCase().startsWith(rawTitle.toLowerCase());
+  const polishedMarkdown = shouldPrependHook ? `**${rawTitle}**\n\n${bodySource}` : bodySource;
+  const polishedBlocks = parseContentBlocks(polishedMarkdown);
+
+  const isLongPolished = polishedMarkdown.length > 900;
+  const initialPolishedFontSize =
+    style.polishedFontSize > 0
+      ? style.polishedFontSize
+      : aspect === '1:1'
+      ? isLongPolished
+        ? 22
+        : 25
+      : isLongPolished
+      ? 24
+      : platform === 'x'
+      ? 28
+      : 27;
+
+  const polishedStartY = 46 + topSwitchOffset + authorOffset;
+  const polishedBodyAreaHeight = Math.max(
+    220,
+    slideH - polishedStartY - footerReserve - tagsReserve - 16
+  );
+
+  let polishedFontSize = initialPolishedFontSize;
+  let polishedPages: PositionedLine[][];
+  if (forceTwoSlides) {
+    const fitted = fitBlocksToSinglePage(
+      measureCtx,
+      polishedBlocks,
+      contentWidth,
+      polishedBodyAreaHeight,
+      initialPolishedFontSize,
+      15,
+      polishedBaseFont,
+      monoFont
+    );
+    polishedFontSize = fitted.fontSize;
+    polishedPages = [fitted.pageLines];
+  } else {
+    const polishedLines = layoutBlocks(
+      measureCtx,
+      polishedBlocks,
+      contentWidth,
+      polishedFontSize,
+      polishedBaseFont,
+      monoFont
+    );
+    polishedPages = paginateLines(polishedLines, polishedBodyAreaHeight);
+  }
+
+  // Raw Human Thinking layout
+  const rawBlocks = parseContentBlocks(post.rawContent || '(No raw thoughts captured yet)');
+  const isLongRaw = (post.rawContent || '').length > 950;
+  const initialRawFontSize =
+    style.rawFontSize > 0
+      ? style.rawFontSize
+      : aspect === '1:1'
+      ? isLongRaw
+        ? 20
+        : 23
+      : isLongRaw
+      ? 22
+      : 25;
+
+  const rawMetaCardOffset = style.showRawMetadata ? 84 : 48;
+  const rawStartY = 46 + topSwitchOffset + authorOffset + rawMetaCardOffset;
+  const rawBodyAreaHeight = Math.max(220, slideH - rawStartY - footerReserve - 16);
+
+  let rawFontSize = initialRawFontSize;
+  let rawPages: PositionedLine[][];
+  if (forceTwoSlides) {
+    const fittedRaw = fitBlocksToSinglePage(
+      measureCtx,
+      rawBlocks,
+      contentWidth,
+      rawBodyAreaHeight,
+      initialRawFontSize,
+      14,
+      rawBaseFont,
+      monoFont
+    );
+    rawFontSize = fittedRaw.fontSize;
+    rawPages = [fittedRaw.pageLines];
+  } else {
+    const rawLines = layoutBlocks(
+      measureCtx,
+      rawBlocks,
+      contentWidth,
+      rawFontSize,
+      rawBaseFont,
+      monoFont
+    );
+    rawPages = paginateLines(rawLines, rawBodyAreaHeight);
+  }
+
+  const totalSlides = polishedPages.length + rawPages.length;
+  const slides: CarouselSlide[] = [];
+
+  const drawNativeCanvasBase = (ctx: CanvasRenderingContext2D) => {
+    ctx.fillStyle = tokens.canvasBg;
+    ctx.fillRect(0, 0, slideW, slideH);
+
+    if (style.addBorder) {
+      ctx.save();
+      ctx.strokeStyle = tokens.cardBorder;
+      ctx.lineWidth = 2;
+      drawRoundedRect(ctx, 22, 22, slideW - 44, slideH - 44, 24);
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
+  const drawNativeTopSwitch = (
+    ctx: CanvasRenderingContext2D,
+    activeSide: 'polished' | 'raw',
+    pageNum: number
+  ) => {
+    const barY = 38;
+    const barH = 42;
+    ctx.fillStyle = tokens.pillBg;
+    drawRoundedRect(ctx, padX, barY, contentWidth, barH, 21);
+    ctx.fill();
+    ctx.strokeStyle = tokens.pillBorder;
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+
+    const leftPillW = 292;
+    const rightPillW = 352;
+    if (activeSide === 'polished') {
+      ctx.fillStyle = tokens.pillActiveBg;
+      drawRoundedRect(ctx, padX + 4, barY + 4, leftPillW, barH - 8, 17);
+      ctx.fill();
+      ctx.fillStyle = tokens.accent;
+      ctx.font = `700 17px ${nativeSans}`;
+      ctx.fillText('✨ AI Polished Post', padX + 4 + leftPillW / 2, barY + barH / 2);
+
+      ctx.fillStyle = tokens.textSecondary;
+      ctx.font = `500 16px ${nativeSans}`;
+      ctx.fillText('Original Human Thinking →', padX + leftPillW + 190, barY + barH / 2);
+    } else {
+      ctx.fillStyle = tokens.textSecondary;
+      ctx.font = `500 16px ${nativeSans}`;
+      ctx.fillText('← AI Polished Post', padX + 150, barY + barH / 2);
+
+      const rightX = padX + 318;
+      ctx.fillStyle = tokens.rawBadgeBg;
+      drawRoundedRect(ctx, rightX, barY + 4, rightPillW, barH - 8, 17);
+      ctx.fill();
+      ctx.fillStyle = tokens.rawBadgeText;
+      ctx.font = `700 17px ${nativeSans}`;
+      ctx.fillText('🧠 Original Human Thinking', rightX + rightPillW / 2, barY + barH / 2);
+    }
+
+    // Minimal native counter pill on far right
+    ctx.fillStyle = tokens.textSecondary;
+    ctx.font = `600 16px ${monoFont}`;
+    ctx.fillText(`${pageNum} / ${totalSlides}`, padX + contentWidth - 46, barY + barH / 2);
+    ctx.textAlign = 'left';
+  };
+
+  const drawNativeAuthorHeader = (
+    ctx: CanvasRenderingContext2D,
+    startY: number,
+    isRawSlide: boolean
+  ) => {
+    const avatarR = platform === 'linkedin' ? 38 : 36;
+    const avatarCx = padX + avatarR;
+    const avatarCy = startY + avatarR;
+
+    drawAvatar(
+      ctx,
+      avatarImg,
+      post.authorName,
+      avatarCx,
+      avatarCy,
+      avatarR,
+      tokens.accent,
+      false
+    );
+
+    const textX = padX + avatarR * 2 + 18;
+    const maxMetaW = padX + contentWidth - 48 - textX;
+    ctx.textBaseline = 'alphabetic';
+
+    if (platform === 'linkedin') {
+      const displayName = post.authorName || 'Author';
+      ctx.fillStyle = tokens.textPrimary;
+      ctx.font = `600 26px ${nativeSans}`;
+      ctx.fillText(displayName, textX, startY + 26);
+
+      const nameW = ctx.measureText(displayName).width;
+      if (nameW + 64 < maxMetaW) {
+        ctx.fillStyle = tokens.textSecondary;
+        ctx.font = `400 20px ${nativeSans}`;
+        ctx.fillText('• 1st', textX + nameW + 10, startY + 25);
+      }
+
+      if (post.authorTitle) {
+        ctx.fillStyle = tokens.textSecondary;
+        ctx.font = `400 19px ${nativeSans}`;
+        let headline = post.authorTitle;
+        while (headline.length > 8 && ctx.measureText(headline).width > maxMetaW) {
+          headline = headline.slice(0, -4) + '...';
+        }
+        ctx.fillText(headline, textX, startY + 54);
+      }
+
+      const subTimeText = isRawSlide && post.rawNoteDate?.trim()
+        ? `${post.rawNoteDate.trim()}  •  `
+        : 'Now  •  ';
+      ctx.fillStyle = tokens.textSecondary;
+      ctx.font = `400 17px ${nativeSans}`;
+      const timeY = post.authorTitle ? startY + 80 : startY + 56;
+      ctx.fillText(subTimeText, textX, timeY);
+      const timeW = ctx.measureText(subTimeText).width;
+      drawVectorGlobe(ctx, textX + timeW + 8, timeY - 5, 7.5, tokens.textSecondary);
+    } else {
+      const displayName = post.authorName || 'Author';
+      ctx.fillStyle = tokens.textPrimary;
+      ctx.font = `700 26px ${nativeSans}`;
+      ctx.fillText(displayName, textX, startY + 30);
+
+      const handle = post.authorHandle || '@author';
+      ctx.fillStyle = tokens.textSecondary;
+      ctx.font = `400 21px ${nativeSans}`;
+      ctx.fillText(handle, textX, startY + 60);
+    }
+
+    drawThreeDotsIcon(ctx, padX + contentWidth - 18, startY + 22, tokens.textSecondary);
+  };
+
+  const drawNativeFooter = (
+    ctx: CanvasRenderingContext2D,
+    hasMore: boolean,
+    pageNum: number,
+    isRawSlide: boolean
+  ) => {
+    const footerTop = slideH - (platform === 'linkedin' ? 124 : 116);
+
+    if (platform === 'linkedin') {
+      // Reaction dots + optional "Continue ->" / "Swipe ->" action pill
+      const rxY = footerTop + 16;
+      const reactionColors = ['#0A66C2', '#DF704D', '#44712E'];
+      reactionColors.forEach((col, i) => {
+        ctx.save();
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(padX + 10 + i * 16, rxY, 9.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = tokens.canvasBg;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      ctx.fillStyle = tokens.textSecondary;
+      ctx.font = `400 17px ${nativeSans}`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        isRawSlide ? 'Original Human Thinking  •  Raw draft' : 'AI Polished Post  •  LinkedIn PDF',
+        padX + 64,
+        rxY + 1
+      );
+
+      if (hasMore) {
+        const pillW = 148;
+        const pillH = 34;
+        const pillX = padX + contentWidth - pillW;
+        const pillY = rxY - pillH / 2;
+        ctx.fillStyle = tokens.accent;
+        drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 17);
+        ctx.fill();
+
+        ctx.fillStyle = tokens.swipeBtnText;
+        ctx.font = `700 16px ${nativeSans}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(`Slide ${pageNum + 1}  →`, pillX + pillW / 2, rxY + 1);
+        ctx.textAlign = 'left';
+      }
+
+      // Hairline divider
+      const divY = footerTop + 44;
+      ctx.strokeStyle = tokens.divider;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(padX, divY);
+      ctx.lineTo(padX + contentWidth, divY);
+      ctx.stroke();
+
+      // 4 Native LinkedIn action buttons
+      const actions: Array<{ label: string; icon: 'like-li' | 'comment-li' | 'repost' | 'send-li' }> = [
+        { label: 'Like', icon: 'like-li' },
+        { label: 'Comment', icon: 'comment-li' },
+        { label: 'Repost', icon: 'repost' },
+        { label: 'Send', icon: 'send-li' },
+      ];
+      const actionY = divY + 34;
+      const colW = contentWidth / actions.length;
+      actions.forEach((act, idx) => {
+        const centerX = padX + colW * idx + colW / 2;
+        drawNativeActionIcon(ctx, act.icon, centerX - 34, actionY, tokens.textSecondary);
+        ctx.fillStyle = tokens.textSecondary;
+        ctx.font = `600 19px ${nativeSans}`;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        ctx.fillText(act.label, centerX - 16, actionY + 1);
+      });
+    } else {
+      // Native X timestamp row
+      const metaY = footerTop + 14;
+      ctx.fillStyle = tokens.textSecondary;
+      ctx.font = `400 19px ${nativeSans}`;
+      ctx.textBaseline = 'middle';
+      const tsLabel = isRawSlide && post.rawNoteDate?.trim()
+        ? `${post.rawNoteDate.trim()}  ·  Original Human Thinking`
+        : `${formatNativeXTimestamp(post.createdAt)}  ·  Original Thinking`;
+      ctx.fillText(tsLabel, padX, metaY);
+
+      if (hasMore) {
+        const pillW = 148;
+        const pillH = 34;
+        const pillX = padX + contentWidth - pillW;
+        const pillY = metaY - pillH / 2;
+        ctx.fillStyle = tokens.accent;
+        drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 17);
+        ctx.fill();
+
+        ctx.fillStyle = tokens.swipeBtnText;
+        ctx.font = `700 16px ${nativeSans}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(`Image ${pageNum + 1}  →`, pillX + pillW / 2, metaY + 1);
+        ctx.textAlign = 'left';
+      }
+
+      // Hairline divider
+      const divY = footerTop + 42;
+      ctx.strokeStyle = tokens.divider;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(padX, divY);
+      ctx.lineTo(padX + contentWidth, divY);
+      ctx.stroke();
+
+      // Native X engagement icons row
+      const xIcons: Array<'reply-x' | 'repost' | 'heart-x' | 'bookmark-x' | 'share-x'> = [
+        'reply-x',
+        'repost',
+        'heart-x',
+        'bookmark-x',
+        'share-x',
+      ];
+      const iconY = divY + 32;
+      const step = contentWidth / xIcons.length;
+      xIcons.forEach((iconKind, idx) => {
+        const ix = padX + step * idx + step * 0.25;
+        drawNativeActionIcon(ctx, iconKind, ix, iconY, tokens.textSecondary);
+      });
+    }
+  };
+
+  // RENDER NATIVE POLISHED SLIDE(S)
+  polishedPages.forEach((pageLines, idx) => {
+    const pageNum = idx + 1;
+    const { canvas, ctx } = createHiResCanvas(slideW, slideH);
+
+    drawNativeCanvasBase(ctx);
+
+    if (style.showTopSwitchBar) {
+      drawNativeTopSwitch(ctx, 'polished', pageNum);
+    }
+
+    if (style.showAuthorHeader) {
+      drawNativeAuthorHeader(ctx, 46 + topSwitchOffset, false);
+    }
+
+    const linesH = measureLinesHeight(pageLines);
+    const alignedStartY = computeAlignedBlockY(
+      polishedStartY,
+      polishedBodyAreaHeight,
+      linesH,
+      style.verticalAlign
+    );
+
+    drawLinesOnCanvas(
+      ctx,
+      pageLines,
+      padX,
+      alignedStartY,
+      contentWidth,
+      polishedFontSize,
+      polishedBaseFont,
+      monoFont,
+      {
+        textColor: tokens.textPrimary,
+        headingColor: tokens.textPrimary,
+        accentColor: tokens.accent,
+        quoteBarColor: tokens.accent,
+        codeBg: tokens.codeBg,
+        codeColor: tokens.codeColor,
+        dividerColor: tokens.divider,
+      },
+      {
+        horizontal: style.textAlign,
+        vertical: 'top',
+      }
+    );
+
+    if (idx === polishedPages.length - 1 && hasTags) {
+      const footerTopLimit = slideH - footerReserve - 16;
+      const naturalTagY =
+        style.verticalAlign === 'top'
+          ? Math.min(alignedStartY + linesH + 22, footerTopLimit)
+          : footerTopLimit;
+      ctx.save();
+      ctx.font = `500 ${Math.max(19, Math.round(polishedFontSize * 0.85))}px ${nativeSans}`;
+      ctx.fillStyle = tokens.accent;
+      ctx.textBaseline = 'top';
+      const tagsStr = post.tags.slice(0, 5).join('  ');
+      if (style.textAlign === 'center') {
+        ctx.textAlign = 'center';
+        ctx.fillText(tagsStr, padX + contentWidth / 2, naturalTagY);
+      } else if (style.textAlign === 'right') {
+        ctx.textAlign = 'right';
+        ctx.fillText(tagsStr, padX + contentWidth, naturalTagY);
+      } else {
+        ctx.textAlign = 'left';
+        ctx.fillText(tagsStr, padX, naturalTagY);
+      }
+      ctx.restore();
+    }
+
+    if (style.showSwipeButton) {
+      drawNativeFooter(ctx, pageNum < totalSlides, pageNum, false);
+    }
+
+    slides.push({
+      dataUrl: canvas.toDataURL('image/png'),
+      label: polishedPages.length > 1 ? `AI Polished Post (${idx + 1}/${polishedPages.length})` : 'AI Polished Post',
+      kind: 'polished',
+      pageNumber: pageNum,
+      width: slideW,
+      height: slideH,
+    });
+  });
+
+  // RENDER NATIVE RAW HUMAN THINKING SLIDE(S)
+  rawPages.forEach((pageLines, idx) => {
+    const pageNum = polishedPages.length + idx + 1;
+    const { canvas, ctx } = createHiResCanvas(slideW, slideH);
+
+    drawNativeCanvasBase(ctx);
+
+    if (style.showTopSwitchBar) {
+      drawNativeTopSwitch(ctx, 'raw', pageNum);
+    }
+
+    const headerStartY = 46 + topSwitchOffset;
+    if (style.showAuthorHeader) {
+      drawNativeAuthorHeader(ctx, headerStartY, true);
+    }
+
+    // Subtle native quote/origin banner distinguishing Human Thinking while preserving native look
+    const metaBoxY = headerStartY + authorOffset;
+    if (style.showRawMetadata) {
+      ctx.fillStyle = tokens.rawNoteBg;
+      drawRoundedRect(ctx, padX, metaBoxY, contentWidth, 64, 14);
+      ctx.fill();
+      ctx.strokeStyle = tokens.rawNoteBorder;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = tokens.rawAccent;
+      drawRoundedRect(ctx, padX + 2, metaBoxY + 12, 5, 40, 3);
+      ctx.fill();
+
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = tokens.textPrimary;
+      ctx.font = `700 17px ${nativeSans}`;
+      ctx.fillText('🧠 Original Human Thinking  ·  Unedited draft', padX + 20, metaBoxY + 12);
+
+      const datePart = post.rawNoteDate?.trim() || 'Captured raw note';
+      const ctxPart = post.rawNoteContext?.trim();
+      let subLine = ctxPart ? `${datePart}  •  ${ctxPart}` : datePart;
+      ctx.fillStyle = tokens.textSecondary;
+      ctx.font = `400 16px ${nativeSans}`;
+      const maxSubW = contentWidth - 36;
+      while (subLine.length > 10 && ctx.measureText(subLine).width > maxSubW) {
+        subLine = subLine.slice(0, -4) + '...';
+      }
+      ctx.fillText(subLine, padX + 20, metaBoxY + 37);
+    } else {
+      ctx.fillStyle = tokens.rawBadgeBg;
+      drawRoundedRect(ctx, padX, metaBoxY, 272, 32, 16);
+      ctx.fill();
+      ctx.fillStyle = tokens.rawBadgeText;
+      ctx.font = `700 15px ${nativeSans}`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🧠 Original Human Thinking', padX + 16, metaBoxY + 16);
+    }
+
+    drawLinesOnCanvas(
+      ctx,
+      pageLines,
+      padX,
+      rawStartY,
+      contentWidth,
+      rawFontSize,
+      rawBaseFont,
+      monoFont,
+      {
+        textColor: tokens.textPrimary,
+        headingColor: tokens.textPrimary,
+        accentColor: tokens.accent,
+        quoteBarColor: tokens.rawAccent,
+        codeBg: tokens.codeBg,
+        codeColor: tokens.codeColor,
+        dividerColor: tokens.divider,
+      },
+      {
+        horizontal: style.textAlign,
+        vertical: style.verticalAlign,
+        areaHeight: rawBodyAreaHeight,
+      }
+    );
+
+    if (style.showSwipeButton) {
+      drawNativeFooter(ctx, idx < rawPages.length - 1, pageNum, true);
+    }
+
+    slides.push({
+      dataUrl: canvas.toDataURL('image/png'),
+      label: rawPages.length > 1 ? `Original Human Thinking (${idx + 1}/${rawPages.length})` : 'Original Human Thinking',
+      kind: 'raw',
+      pageNumber: pageNum,
+      width: slideW,
+      height: slideH,
+    });
+  });
+
+  return slides;
+}
+
 /**
  * Renders carousel slides (Polished + Raw Human Origin, auto-paginated if long)
  * as high-resolution PNG Data URLs for LinkedIn PDF or X multi-image carousels.
@@ -2202,6 +3108,10 @@ export async function renderCarouselSlides(
 
   if (style.themeId === 'framed') {
     return renderFramedCarouselSlides(post, platform, aspect, style);
+  }
+
+  if (style.themeId === 'native') {
+    return renderNativeCarouselSlides(post, platform, aspect, style);
   }
 
   const theme = CAROUSEL_THEMES[style.themeId] || CAROUSEL_THEMES.editorial;

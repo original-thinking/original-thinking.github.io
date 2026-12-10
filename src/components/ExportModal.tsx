@@ -574,16 +574,37 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                                 ? carouselStyle.frameSurface === 'light'
                                   ? '#FFFFFF'
                                   : '#09090B'
-                                : t.swatchPrimary;
+                                : themeKey === 'native'
+                                  ? carouselStyle.nativeSurface === 'dark'
+                                    ? carouselPlatform === 'x'
+                                      ? '#000000'
+                                      : '#1B1F23'
+                                    : '#FFFFFF'
+                                  : t.swatchPrimary;
                             const secondaryDot =
                               themeKey === 'framed'
                                 ? resolveFrameBorderColors(carouselStyle).start
-                                : t.swatchSecondary;
+                                : themeKey === 'native'
+                                  ? carouselPlatform === 'x'
+                                    ? '#1D9BF0'
+                                    : carouselStyle.nativeSurface === 'dark'
+                                      ? '#70B5F9'
+                                      : '#0A66C2'
+                                  : t.swatchSecondary;
                             return (
                               <button
                                 key={themeKey}
                                 type="button"
-                                onClick={() => updateCarouselStyle({ themeId: themeKey })}
+                                onClick={() => {
+                                  if (themeKey === 'native') {
+                                    updateCarouselStyle({
+                                      themeId: 'native',
+                                      ...(carouselStyle.rawFont === 'mono' ? { rawFont: 'sans' } : {}),
+                                    });
+                                  } else {
+                                    updateCarouselStyle({ themeId: themeKey });
+                                  }
+                                }}
                                 title={t.description}
                                 className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-semibold border transition whitespace-nowrap shrink-0 ${
                                   isSelected
@@ -687,6 +708,38 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                               />
                               <span>Custom</span>
                             </label>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Row 1c: Native Post Mode (Light / Dark) */}
+                      {carouselStyle.themeId === 'native' && (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 w-12 shrink-0">
+                            Mode
+                          </span>
+                          <div className="flex items-center gap-2 overflow-x-auto flex-nowrap min-w-0 flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
+                            <div className="inline-flex p-0.5 rounded-lg bg-[#F4F1EA] border border-stone-200 shrink-0">
+                              {(['light', 'dark'] as const).map((surface) => (
+                                <button
+                                  key={surface}
+                                  type="button"
+                                  onClick={() => updateCarouselStyle({ nativeSurface: surface })}
+                                  className={`px-2.5 py-0.5 rounded-md text-[10px] font-semibold capitalize transition whitespace-nowrap ${
+                                    carouselStyle.nativeSurface === surface
+                                      ? 'bg-white text-stone-900 shadow-sm'
+                                      : 'text-stone-600 hover:text-stone-900'
+                                  }`}
+                                >
+                                  {surface}
+                                </button>
+                              ))}
+                            </div>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-100 border border-stone-200 text-[10px] font-medium text-stone-600 whitespace-nowrap shrink-0">
+                              {carouselPlatform === 'linkedin'
+                                ? `Matches LinkedIn ${carouselStyle.nativeSurface === 'dark' ? 'Dark' : 'Light'} feed post`
+                                : `Matches X ${carouselStyle.nativeSurface === 'dark' ? 'Dark' : 'Light'} feed post`}
+                            </span>
                           </div>
                         </div>
                       )}
