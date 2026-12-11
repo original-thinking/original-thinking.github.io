@@ -4,7 +4,7 @@ import {
   Sparkles, CheckCircle2, Globe, Link2, AlertTriangle,
   ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2,
   Images, LayoutGrid, Smartphone, Palette, SlidersHorizontal, RotateCcw,
-  AlignLeft, AlignCenter, AlignRight
+  AlignLeft, AlignCenter, AlignRight, Maximize2
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { PostData, ArtifactRecord } from '../types';
@@ -33,7 +33,8 @@ import {
   DEFAULT_CAROUSEL_STYLE,
   loadSavedCarouselStyle,
   saveCarouselStyle,
-  resolveFrameBorderColors
+  resolveFrameBorderColors,
+  computeBestFitCarouselFontSizes
 } from '../utils/pdfGenerator';
 
 interface ExportModalProps {
@@ -78,6 +79,24 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       saveCarouselStyle(next);
       return next;
     });
+  };
+
+  const handleFitText = (target: 'both' | 'polished' | 'raw' = 'both') => {
+    const fitted = computeBestFitCarouselFontSizes(post, {
+      platform: carouselPlatform,
+      aspect: carouselPlatform === 'x' ? xAspect : '4:5',
+      style: carouselStyle,
+    });
+    if (target === 'polished') {
+      updateCarouselStyle({ polishedFontSize: fitted.polishedFontSize });
+    } else if (target === 'raw') {
+      updateCarouselStyle({ rawFontSize: fitted.rawFontSize });
+    } else {
+      updateCarouselStyle({
+        polishedFontSize: fitted.polishedFontSize,
+        rawFontSize: fitted.rawFontSize,
+      });
+    }
   };
 
   // Render live carousel preview whenever modal is open on the Carousels tab
@@ -545,17 +564,29 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       )}
                     </button>
 
-                    {isCustomStyleModified && (
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
-                        onClick={() => updateCarouselStyle(DEFAULT_CAROUSEL_STYLE)}
-                        className="text-[10px] font-semibold text-stone-600 hover:text-stone-950 inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-stone-100 transition"
-                        title="Reset theme & look to defaults"
+                        onClick={() => handleFitText('both')}
+                        className="text-[10px] font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 inline-flex items-center gap-1 px-2 py-0.5 rounded-md transition"
+                        title="Automatically fit text to the available slide space, then adjust font size +/- from there"
                       >
-                        <RotateCcw className="w-2.5 h-2.5" aria-hidden="true" />
-                        <span>Reset</span>
+                        <Maximize2 className="w-2.5 h-2.5" aria-hidden="true" />
+                        <span>Fit Text</span>
                       </button>
-                    )}
+
+                      {isCustomStyleModified && (
+                        <button
+                          type="button"
+                          onClick={() => updateCarouselStyle(DEFAULT_CAROUSEL_STYLE)}
+                          className="text-[10px] font-semibold text-stone-600 hover:text-stone-950 inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-stone-100 transition"
+                          title="Reset theme & look to defaults"
+                        >
+                          <RotateCcw className="w-2.5 h-2.5" aria-hidden="true" />
+                          <span>Reset</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {showStyleCustomizer && (
@@ -898,14 +929,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         </span>
                         <div className="flex items-center gap-2 overflow-x-auto flex-nowrap min-w-0 flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
                           {([
-                            { label: 'Polished', fontKey: 'polishedFont', sizeKey: 'polishedFontSize', basePx: 26 },
-                            { label: 'Human', fontKey: 'rawFont', sizeKey: 'rawFontSize', basePx: 22 },
+                            { label: 'Polished', paneKey: 'polished', fontKey: 'polishedFont', sizeKey: 'polishedFontSize', basePx: 26 },
+                            { label: 'Human', paneKey: 'raw', fontKey: 'rawFont', sizeKey: 'rawFontSize', basePx: 22 },
                           ] as const).map((pane) => {
                             const activeFont = carouselStyle[pane.fontKey];
                             const currentSize = carouselStyle[pane.sizeKey];
                             const stepSize = (delta: number) => {
                               const seed = currentSize > 0 ? currentSize : pane.basePx;
-                              const next = Math.max(14, Math.min(34, seed + delta));
+                              const next = Math.max(10, Math.min(96, seed + delta));
                               updateCarouselStyle({ [pane.sizeKey]: next });
                             };
                             return (
@@ -932,12 +963,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                                     </button>
                                   ))}
                                 </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleFitText(pane.paneKey)}
+                                  title={`Fit ${pane.label} text to available slide space`}
+                                  className="px-1.5 py-0.5 rounded-md bg-teal-50 hover:bg-teal-100 border border-teal-200 text-[10px] font-semibold text-teal-800 inline-flex items-center gap-0.5 transition shrink-0"
+                                >
+                                  <Maximize2 className="w-2.5 h-2.5" aria-hidden="true" />
+                                  <span>Fit</span>
+                                </button>
                                 <div className="inline-flex items-center rounded-md bg-white border border-stone-200 shrink-0">
                                   <button
                                     type="button"
                                     aria-label={`Decrease ${pane.label} font size`}
                                     onClick={() => stepSize(-2)}
-                                    disabled={currentSize > 0 && currentSize <= 14}
+                                    disabled={currentSize > 0 && currentSize <= 10}
                                     className="px-1.5 py-0.5 text-[10px] font-bold text-stone-600 hover:text-stone-950 disabled:opacity-40"
                                   >
                                     -
@@ -956,7 +996,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                                     type="button"
                                     aria-label={`Increase ${pane.label} font size`}
                                     onClick={() => stepSize(2)}
-                                    disabled={currentSize >= 34}
+                                    disabled={currentSize >= 96}
                                     className="px-1.5 py-0.5 text-[10px] font-bold text-stone-600 hover:text-stone-950 disabled:opacity-40"
                                   >
                                     +

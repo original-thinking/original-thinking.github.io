@@ -612,6 +612,16 @@ export function resolveFrameBorderColors(style: CarouselStyleOptions): {
   };
 }
 
+export interface PdfTextSpan {
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  fontSize: number;
+  fontFamily: 'helvetica' | 'times' | 'courier';
+  fontStyle: 'normal' | 'bold' | 'italic' | 'bolditalic';
+}
+
 export interface CarouselRenderOptions {
   platform?: CarouselPlatform;
   aspect?: CarouselAspect;
@@ -625,6 +635,7 @@ export interface CarouselSlide {
   pageNumber: number;
   width: number;
   height: number;
+  textSpans?: PdfTextSpan[];
 }
 
 const SLIDE_W = 1080;
@@ -1017,6 +1028,86 @@ function fitBlocksToSinglePage(
     ];
   }
   return { pageLines: firstPage, fontSize: minFontSize };
+}
+
+/**
+ * Resolves paginated or single-slide lines while honoring explicit user font sizes
+ * (including values computed by Fit Text and subsequent +/- adjustments).
+ */
+function resolvePagesForSlide(
+  ctx: CanvasRenderingContext2D,
+  blocks: ParsedBlock[],
+  maxWidth: number,
+  bodyAreaHeight: number,
+  initialFontSize: number,
+  userSpecifiedFontSize: number,
+  autoMinFontSize: number,
+  forceSingleSlide: boolean,
+  baseFont: string,
+  monoFont: string
+): { pages: PositionedLine[][]; fontSize: number } {
+  if (!forceSingleSlide) {
+    const effectiveSize = userSpecifiedFontSize > 0 ? userSpecifiedFontSize : initialFontSize;
+    const lines = layoutBlocks(ctx, blocks, maxWidth, effectiveSize, baseFont, monoFont);
+    return { pages: paginateLines(lines, bodyAreaHeight), fontSize: effectiveSize };
+  }
+
+  if (userSpecifiedFontSize <= 0) {
+    const fitted = fitBlocksToSinglePage(
+      ctx,
+      blocks,
+      maxWidth,
+      bodyAreaHeight,
+      initialFontSize,
+      autoMinFontSize,
+      baseFont,
+      monoFont
+    );
+    return { pages: [fitted.pageLines], fontSize: fitted.fontSize };
+  }
+
+  const lines = layoutBlocks(ctx, blocks, maxWidth, userSpecifiedFontSize, baseFont, monoFont);
+  const pages = paginateLines(lines, bodyAreaHeight);
+  const firstPage = (pages[0] || []).slice();
+  if (pages.length > 1 && firstPage.length > 0) {
+    const lastLine = firstPage[firstPage.length - 1];
+    ctx.font = getCanvasFont(baseFont, monoFont, userSpecifiedFontSize, {});
+    const ellipsisWidth = ctx.measureText(' ...').width;
+    lastLine.segments = [
+      ...lastLine.segments,
+      { text: ' ...', width: ellipsisWidth },
+    ];
+  }
+  return { pages: [firstPage], fontSize: userSpecifiedFontSize };
+}
+
+function findMaxFittingFontSize(
+  ctx: CanvasRenderingContext2D,
+  blocks: ParsedBlock[],
+  maxWidth: number,
+  maxAreaHeight: number,
+  baseFont: string,
+  monoFont: string,
+  minSize: number = 10,
+  maxSize: number = 72
+): number {
+  const safeHeight = Math.max(80, Math.floor(maxAreaHeight * 0.96));
+  let low = minSize;
+  let high = maxSize;
+  let best = minSize;
+
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const lines = layoutBlocks(ctx, blocks, maxWidth, mid, baseFont, monoFont);
+    const pages = paginateLines(lines, safeHeight);
+    if (pages.length <= 1) {
+      best = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return best;
 }
 
 function drawRoundedRect(
@@ -1556,16 +1647,168 @@ function drawSwipeFooter(
   ctx.textAlign = 'left';
 }
 
+const WINANSI_SPECIAL_MAP: Record<string, string> = {
+  '\u2192': '->',
+  '\u2190': '<-',
+  '\u2026': '...',
+};
+
+function sanitizePdfOverlayText(raw: string): string {
+  let out = '';
+  for (const ch of raw) {
+    if (WINANSI_SPECIAL_MAP[ch]) {
+      out += WINANSI_SPECIAL_MAP[ch];
+      continue;
+    }
+    const code = ch.charCodeAt(0);
+    if (
+      (code >= 0x20 && code <= 0x7e) ||
+      (code >= 0xa0 && code <= 0xff) ||
+      code === 0x2013 ||
+      code === 0x2014 ||
+      code === 0x2018 ||
+      code === 0x2019 ||
+      code === 0x201c ||
+      code === 0x201d ||
+      code === 0x2022 ||
+      code === 0x20ac ||
+      code === 0x2122
+    ) {
+      out += ch;
+    }
+  }
+  return out.replace(/\u00a0/g, ' ');
+}
+
+function recordCanvasTextSpan(
+  spans: PdfTextSpan[],
+  ctx: CanvasRenderingContext2D,
+  raw: string,
+  x: number,
+  y: number,
+  maxWidth?: number
+) {
+  if (!raw) return;
+  const hadNonEmptyRaw = raw.trim().length > 0;
+  const sanitized = sanitizePdfOverlayText(raw);
+  const cleaned = raw !== sanitized ? sanitized.trim() : sanitized;
+  if (!cleaned || (hadNonEmptyRaw && cleaned.trim().length === 0)) return;
+
+  const fontMatch = ctx.font.match(/(\d+(?:\.\d+)?)px/);
+  const fontSize = fontMatch ? parseFloat(fontMatch[1]) : 16;
+  const fullWidth = ctx.measureText(raw).width;
+  const width = maxWidth !== undefined ? Math.min(fullWidth, maxWidth) : fullWidth;
+
+  let leftX = x;
+  if (ctx.textAlign === 'center') {
+    leftX = x - width / 2;
+  } else if (ctx.textAlign === 'right' || ctx.textAlign === 'end') {
+    leftX = x - width;
+  }
+
+  let baselineY = y;
+  switch (ctx.textBaseline) {
+    case 'top':
+    case 'hanging':
+      baselineY = y + fontSize * 0.82;
+      break;
+    case 'middle':
+      baselineY = y + fontSize * 0.34;
+      break;
+    case 'bottom':
+    case 'ideographic':
+      baselineY = y - fontSize * 0.16;
+      break;
+    case 'alphabetic':
+    default:
+      baselineY = y;
+      break;
+  }
+
+  const isItalic = /\bitalic\b/i.test(ctx.font);
+  const isBold = /\b(bold|[6-9]00)\b/i.test(ctx.font);
+  const fontFamily: PdfTextSpan['fontFamily'] = /mono|jetbrains|courier|menlo/i.test(ctx.font)
+    ? 'courier'
+    : /serif|merriweather|georgia|times/i.test(ctx.font)
+    ? 'times'
+    : 'helvetica';
+  const fontStyle: PdfTextSpan['fontStyle'] =
+    isBold && isItalic
+      ? 'bolditalic'
+      : isBold
+      ? 'bold'
+      : isItalic
+      ? 'italic'
+      : 'normal';
+
+  spans.push({
+    text: cleaned,
+    x: leftX,
+    y: baselineY,
+    width: Math.max(1, width),
+    fontSize,
+    fontFamily,
+    fontStyle,
+  });
+}
+
+function mergeAdjacentTextSpans(rawSpans: PdfTextSpan[]): PdfTextSpan[] {
+  const merged: PdfTextSpan[] = [];
+  for (const span of rawSpans) {
+    const prev = merged[merged.length - 1];
+    if (
+      prev &&
+      prev.fontFamily === span.fontFamily &&
+      prev.fontStyle === span.fontStyle &&
+      Math.abs(prev.fontSize - span.fontSize) < 0.5 &&
+      Math.abs(prev.y - span.y) < 2 &&
+      span.x >= prev.x - 2 &&
+      span.x <= prev.x + prev.width + prev.fontSize * 0.45
+    ) {
+      const gap = span.x - (prev.x + prev.width);
+      const needsSpace =
+        gap > prev.fontSize * 0.16 &&
+        !/\s$/.test(prev.text) &&
+        !/^\s/.test(span.text);
+      prev.text += (needsSpace ? ' ' : '') + span.text;
+      prev.width = Math.max(prev.width, span.x + span.width - prev.x);
+      continue;
+    }
+    merged.push({ ...span });
+  }
+  return merged.filter((s) => s.text.trim().length > 0);
+}
+
 function createHiResCanvas(
   slideW: number = SLIDE_W,
   slideH: number = SLIDE_H
-): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
+): {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  getTextSpans: () => PdfTextSpan[];
+} {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(slideW * SCALE);
   canvas.height = Math.round(slideH * SCALE);
   const ctx = canvas.getContext('2d')!;
   ctx.scale(SCALE, SCALE);
-  return { canvas, ctx };
+
+  const recordedSpans: PdfTextSpan[] = [];
+  const originalFillText = ctx.fillText.bind(ctx);
+  ctx.fillText = ((text: string, x: number, y: number, maxWidth?: number) => {
+    if (maxWidth !== undefined) {
+      originalFillText(text, x, y, maxWidth);
+    } else {
+      originalFillText(text, x, y);
+    }
+    recordCanvasTextSpan(recordedSpans, ctx, String(text), x, y, maxWidth);
+  }) as typeof ctx.fillText;
+
+  return {
+    canvas,
+    ctx,
+    getTextSpans: () => mergeAdjacentTextSpans(recordedSpans),
+  };
 }
 
 function drawFramedBackdrop(
@@ -1700,32 +1943,20 @@ async function renderFramedCarouselSlides(
   );
   const polishedBodyAreaHeight = Math.max(180, polishedGroupAreaHeight - polishedTitleHeight);
 
-  let polishedFontSize = initialPolishedFontSize;
-  let polishedPages: PositionedLine[][];
-  if (forceTwoSlides) {
-    const fitted = fitBlocksToSinglePage(
-      measureCtx,
-      polishedBlocks,
-      textMaxWidth,
-      polishedBodyAreaHeight,
-      initialPolishedFontSize,
-      15,
-      polishedBaseFont,
-      monoFont
-    );
-    polishedFontSize = fitted.fontSize;
-    polishedPages = [fitted.pageLines];
-  } else {
-    const polishedLines = layoutBlocks(
-      measureCtx,
-      polishedBlocks,
-      textMaxWidth,
-      polishedFontSize,
-      polishedBaseFont,
-      monoFont
-    );
-    polishedPages = paginateLines(polishedLines, polishedBodyAreaHeight);
-  }
+  const polishedResolved = resolvePagesForSlide(
+    measureCtx,
+    polishedBlocks,
+    textMaxWidth,
+    polishedBodyAreaHeight,
+    initialPolishedFontSize,
+    style.polishedFontSize,
+    10,
+    forceTwoSlides,
+    polishedBaseFont,
+    monoFont
+  );
+  const polishedFontSize = polishedResolved.fontSize;
+  const polishedPages = polishedResolved.pages;
 
   // Raw Human Thinking measurement
   const rawBlocks = parseContentBlocks(post.rawContent || '(No raw thoughts captured yet)');
@@ -1744,32 +1975,20 @@ async function renderFramedCarouselSlides(
   const rawStartOffset = 38 + topSwitchOffset + rawHeaderBlockH;
   const rawBodyAreaHeight = Math.max(220, cardH - rawStartOffset - footerReserve);
 
-  let rawFontSize = initialRawFontSize;
-  let rawPages: PositionedLine[][];
-  if (forceTwoSlides) {
-    const fittedRaw = fitBlocksToSinglePage(
-      measureCtx,
-      rawBlocks,
-      textMaxWidth,
-      rawBodyAreaHeight,
-      initialRawFontSize,
-      14,
-      rawBaseFont,
-      monoFont
-    );
-    rawFontSize = fittedRaw.fontSize;
-    rawPages = [fittedRaw.pageLines];
-  } else {
-    const rawLines = layoutBlocks(
-      measureCtx,
-      rawBlocks,
-      textMaxWidth,
-      rawFontSize,
-      rawBaseFont,
-      monoFont
-    );
-    rawPages = paginateLines(rawLines, rawBodyAreaHeight);
-  }
+  const rawResolved = resolvePagesForSlide(
+    measureCtx,
+    rawBlocks,
+    textMaxWidth,
+    rawBodyAreaHeight,
+    initialRawFontSize,
+    style.rawFontSize,
+    10,
+    forceTwoSlides,
+    rawBaseFont,
+    monoFont
+  );
+  const rawFontSize = rawResolved.fontSize;
+  const rawPages = rawResolved.pages;
 
   const totalSlides = polishedPages.length + rawPages.length;
   const slides: CarouselSlide[] = [];
@@ -1978,7 +2197,7 @@ async function renderFramedCarouselSlides(
   // RENDER FRAMED POLISHED SLIDES
   polishedPages.forEach((pageLines, idx) => {
     const pageNum = idx + 1;
-    const { canvas, ctx } = createHiResCanvas(slideW, slideH);
+    const { canvas, ctx, getTextSpans } = createHiResCanvas(slideW, slideH);
 
     drawFramedBackdrop(ctx, slideW, slideH, frameColors, style);
     drawFloatingCardShell(ctx, ui.polishedCardBg);
@@ -2100,13 +2319,14 @@ async function renderFramedCarouselSlides(
       pageNumber: pageNum,
       width: slideW,
       height: slideH,
+      textSpans: getTextSpans(),
     });
   });
 
   // RENDER FRAMED RAW HUMAN THINKING SLIDES
   rawPages.forEach((pageLines, idx) => {
     const pageNum = polishedPages.length + idx + 1;
-    const { canvas, ctx } = createHiResCanvas(slideW, slideH);
+    const { canvas, ctx, getTextSpans } = createHiResCanvas(slideW, slideH);
 
     drawFramedBackdrop(ctx, slideW, slideH, frameColors, style);
     drawFloatingCardShell(ctx, ui.rawCardBg);
@@ -2234,6 +2454,7 @@ async function renderFramedCarouselSlides(
       pageNumber: pageNum,
       width: slideW,
       height: slideH,
+      textSpans: getTextSpans(),
     });
   });
 
@@ -2427,32 +2648,20 @@ async function renderNativeCarouselSlides(
     slideH - polishedStartY - footerReserve - tagsReserve - 16
   );
 
-  let polishedFontSize = initialPolishedFontSize;
-  let polishedPages: PositionedLine[][];
-  if (forceTwoSlides) {
-    const fitted = fitBlocksToSinglePage(
-      measureCtx,
-      polishedBlocks,
-      contentWidth,
-      polishedBodyAreaHeight,
-      initialPolishedFontSize,
-      15,
-      polishedBaseFont,
-      monoFont
-    );
-    polishedFontSize = fitted.fontSize;
-    polishedPages = [fitted.pageLines];
-  } else {
-    const polishedLines = layoutBlocks(
-      measureCtx,
-      polishedBlocks,
-      contentWidth,
-      polishedFontSize,
-      polishedBaseFont,
-      monoFont
-    );
-    polishedPages = paginateLines(polishedLines, polishedBodyAreaHeight);
-  }
+  const polishedResolved = resolvePagesForSlide(
+    measureCtx,
+    polishedBlocks,
+    contentWidth,
+    polishedBodyAreaHeight,
+    initialPolishedFontSize,
+    style.polishedFontSize,
+    10,
+    forceTwoSlides,
+    polishedBaseFont,
+    monoFont
+  );
+  const polishedFontSize = polishedResolved.fontSize;
+  const polishedPages = polishedResolved.pages;
 
   // Raw Human Thinking layout
   const rawBlocks = parseContentBlocks(post.rawContent || '(No raw thoughts captured yet)');
@@ -2472,32 +2681,20 @@ async function renderNativeCarouselSlides(
   const rawStartY = 46 + topSwitchOffset + authorOffset + rawMetaCardOffset;
   const rawBodyAreaHeight = Math.max(220, slideH - rawStartY - footerReserve - 16);
 
-  let rawFontSize = initialRawFontSize;
-  let rawPages: PositionedLine[][];
-  if (forceTwoSlides) {
-    const fittedRaw = fitBlocksToSinglePage(
-      measureCtx,
-      rawBlocks,
-      contentWidth,
-      rawBodyAreaHeight,
-      initialRawFontSize,
-      14,
-      rawBaseFont,
-      monoFont
-    );
-    rawFontSize = fittedRaw.fontSize;
-    rawPages = [fittedRaw.pageLines];
-  } else {
-    const rawLines = layoutBlocks(
-      measureCtx,
-      rawBlocks,
-      contentWidth,
-      rawFontSize,
-      rawBaseFont,
-      monoFont
-    );
-    rawPages = paginateLines(rawLines, rawBodyAreaHeight);
-  }
+  const rawResolved = resolvePagesForSlide(
+    measureCtx,
+    rawBlocks,
+    contentWidth,
+    rawBodyAreaHeight,
+    initialRawFontSize,
+    style.rawFontSize,
+    10,
+    forceTwoSlides,
+    rawBaseFont,
+    monoFont
+  );
+  const rawFontSize = rawResolved.fontSize;
+  const rawPages = rawResolved.pages;
 
   const totalSlides = polishedPages.length + rawPages.length;
   const slides: CarouselSlide[] = [];
@@ -2693,7 +2890,7 @@ async function renderNativeCarouselSlides(
   // RENDER NATIVE POLISHED SLIDE(S)
   polishedPages.forEach((pageLines, idx) => {
     const pageNum = idx + 1;
-    const { canvas, ctx } = createHiResCanvas(slideW, slideH);
+    const { canvas, ctx, getTextSpans } = createHiResCanvas(slideW, slideH);
 
     drawNativeCanvasBase(ctx);
 
@@ -2770,13 +2967,14 @@ async function renderNativeCarouselSlides(
       pageNumber: pageNum,
       width: slideW,
       height: slideH,
+      textSpans: getTextSpans(),
     });
   });
 
   // RENDER NATIVE RAW HUMAN THINKING SLIDE(S)
   rawPages.forEach((pageLines, idx) => {
     const pageNum = polishedPages.length + idx + 1;
-    const { canvas, ctx } = createHiResCanvas(slideW, slideH);
+    const { canvas, ctx, getTextSpans } = createHiResCanvas(slideW, slideH);
 
     drawNativeCanvasBase(ctx);
 
@@ -2862,6 +3060,7 @@ async function renderNativeCarouselSlides(
       pageNumber: pageNum,
       width: slideW,
       height: slideH,
+      textSpans: getTextSpans(),
     });
   });
 
@@ -2949,32 +3148,20 @@ export async function renderCarouselSlides(
   );
   const polishedBodyAreaHeight = Math.max(200, polishedGroupAreaHeight - polishedTitleHeight);
 
-  let polishedFontSize = initialPolishedFontSize;
-  let polishedPages: PositionedLine[][];
-  if (forceTwoSlides) {
-    const fitted = fitBlocksToSinglePage(
-      measureCtx,
-      polishedBlocks,
-      polishedTextMaxWidth,
-      polishedBodyAreaHeight,
-      initialPolishedFontSize,
-      15,
-      polishedBaseFont,
-      monoFont
-    );
-    polishedFontSize = fitted.fontSize;
-    polishedPages = [fitted.pageLines];
-  } else {
-    const polishedLines = layoutBlocks(
-      measureCtx,
-      polishedBlocks,
-      polishedTextMaxWidth,
-      polishedFontSize,
-      polishedBaseFont,
-      monoFont
-    );
-    polishedPages = paginateLines(polishedLines, polishedBodyAreaHeight);
-  }
+  const polishedResolved = resolvePagesForSlide(
+    measureCtx,
+    polishedBlocks,
+    polishedTextMaxWidth,
+    polishedBodyAreaHeight,
+    initialPolishedFontSize,
+    style.polishedFontSize,
+    10,
+    forceTwoSlides,
+    polishedBaseFont,
+    monoFont
+  );
+  const polishedFontSize = polishedResolved.fontSize;
+  const polishedPages = polishedResolved.pages;
 
   // Measure & paginate Raw Human Thinking content
   const rawBlocks = parseContentBlocks(post.rawContent || '(No raw thoughts captured yet)');
@@ -2993,32 +3180,20 @@ export async function renderCarouselSlides(
   const rawHeaderOffset = style.showRawMetadata ? 194 : 122;
   const rawBodyAreaHeight = Math.max(240, rawCardH - rawHeaderOffset - 26);
 
-  let rawFontSize = initialRawFontSize;
-  let rawPages: PositionedLine[][];
-  if (forceTwoSlides) {
-    const fittedRaw = fitBlocksToSinglePage(
-      measureCtx,
-      rawBlocks,
-      rawTextMaxWidth,
-      rawBodyAreaHeight,
-      initialRawFontSize,
-      14,
-      rawBaseFont,
-      monoFont
-    );
-    rawFontSize = fittedRaw.fontSize;
-    rawPages = [fittedRaw.pageLines];
-  } else {
-    const rawLines = layoutBlocks(
-      measureCtx,
-      rawBlocks,
-      rawTextMaxWidth,
-      rawFontSize,
-      rawBaseFont,
-      monoFont
-    );
-    rawPages = paginateLines(rawLines, rawBodyAreaHeight);
-  }
+  const rawResolved = resolvePagesForSlide(
+    measureCtx,
+    rawBlocks,
+    rawTextMaxWidth,
+    rawBodyAreaHeight,
+    initialRawFontSize,
+    style.rawFontSize,
+    10,
+    forceTwoSlides,
+    rawBaseFont,
+    monoFont
+  );
+  const rawFontSize = rawResolved.fontSize;
+  const rawPages = rawResolved.pages;
 
   const totalSlides = polishedPages.length + rawPages.length;
   const slides: CarouselSlide[] = [];
@@ -3028,7 +3203,7 @@ export async function renderCarouselSlides(
   // ----------------------------------------------------------------------
   polishedPages.forEach((pageLines, idx) => {
     const pageNum = idx + 1;
-    const { canvas, ctx } = createHiResCanvas(slideW, slideH);
+    const { canvas, ctx, getTextSpans } = createHiResCanvas(slideW, slideH);
 
     drawSlideBackdrop(ctx, slideW, slideH, theme, style, false);
 
@@ -3201,6 +3376,7 @@ export async function renderCarouselSlides(
       pageNumber: pageNum,
       width: slideW,
       height: slideH,
+      textSpans: getTextSpans(),
     });
   });
 
@@ -3209,7 +3385,7 @@ export async function renderCarouselSlides(
   // ----------------------------------------------------------------------
   rawPages.forEach((pageLines, idx) => {
     const pageNum = polishedPages.length + idx + 1;
-    const { canvas, ctx } = createHiResCanvas(slideW, slideH);
+    const { canvas, ctx, getTextSpans } = createHiResCanvas(slideW, slideH);
 
     drawSlideBackdrop(ctx, slideW, slideH, theme, style, true);
 
@@ -3395,6 +3571,7 @@ export async function renderCarouselSlides(
       pageNumber: pageNum,
       width: slideW,
       height: slideH,
+      textSpans: getTextSpans(),
     });
   });
 
@@ -3464,7 +3641,139 @@ export async function downloadXCarouselZip(
 }
 
 /**
- * Generates an in-feed PDF Carousel for LinkedIn from the rendered slides.
+ * Computes the largest font sizes (within 10..72px) that fit both Polished and Raw
+ * Human Thinking copy cleanly into a single slide's available card area.
+ */
+export function computeBestFitCarouselFontSizes(
+  post: PostData,
+  options: CarouselRenderOptions = {}
+): { polishedFontSize: number; rawFontSize: number } {
+  const platform: CarouselPlatform = options.platform ?? 'linkedin';
+  const aspect: CarouselAspect = options.aspect ?? '4:5';
+  const style: CarouselStyleOptions = {
+    ...DEFAULT_CAROUSEL_STYLE,
+    ...(options.style || {}),
+  };
+
+  const slideW = SLIDE_W;
+  const slideH = aspect === '1:1' ? 1080 : SLIDE_H;
+  const { ctx: measureCtx } = createHiResCanvas(slideW, slideH);
+
+  const defaultSans = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  const nativeSans =
+    platform === 'linkedin'
+      ? '-apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+      : '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  const sansFont = style.themeId === 'native' ? nativeSans : defaultSans;
+  const serifFont = 'Merriweather, Georgia, serif';
+  const monoFont = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+  const polishedBaseFont = resolveFontStack(style.polishedFont, sansFont, serifFont, monoFont);
+  const rawBaseFont = resolveFontStack(style.rawFont, sansFont, serifFont, monoFont);
+
+  const hasTags = style.showTags && Boolean(post.tags && post.tags.length > 0);
+  const polishedTitle =
+    style.showTitle && post.title?.trim() && post.title.trim() !== post.id ? post.title.trim() : '';
+
+  let polishedMaxW: number;
+  let polishedAreaH: number;
+  let polishedBlocks: ParsedBlock[];
+  let rawMaxW: number;
+  let rawAreaH: number;
+  const rawBlocks = parseContentBlocks(post.rawContent || '(No raw thoughts captured yet)');
+
+  if (style.themeId === 'framed') {
+    const pad = 58;
+    const cardW = slideW - pad * 2;
+    const cardH = slideH - pad * 2;
+    const textMaxW = cardW - 92;
+    const topSwitchOffset = style.showTopSwitchBar ? 68 : 0;
+    const authorOffset = style.showAuthorHeader ? 98 : 0;
+    const footerReserve = style.showSwipeButton ? 84 : 30;
+    const tagsReserve = hasTags ? 40 : 0;
+    const titleH = polishedTitle ? 72 : 0;
+
+    polishedBlocks = parseContentBlocks(post.polishedContent || '(No polished content yet)');
+    polishedMaxW = textMaxW;
+    polishedAreaH = Math.max(
+      180,
+      cardH - (38 + topSwitchOffset + authorOffset) - footerReserve - tagsReserve - titleH
+    );
+
+    const rawHeaderBlockH = 74 + (style.showRawMetadata ? 68 : 0);
+    rawMaxW = textMaxW;
+    rawAreaH = Math.max(220, cardH - (38 + topSwitchOffset + rawHeaderBlockH) - footerReserve);
+  } else if (style.themeId === 'native') {
+    const padX = platform === 'linkedin' ? 68 : 72;
+    const contentWidth = slideW - padX * 2;
+    const topSwitchOffset = style.showTopSwitchBar ? 64 : 0;
+    const authorOffset = style.showAuthorHeader ? (platform === 'linkedin' ? 114 : 102) : 0;
+    const footerReserve = style.showNativeDateTime || style.showSwipeButton ? 82 : 44;
+    const tagsReserve = hasTags ? 46 : 0;
+
+    const bodySource = (post.polishedContent || '(No polished content yet)').trim();
+    const shouldPrependHook =
+      Boolean(polishedTitle) && !bodySource.toLowerCase().startsWith(polishedTitle.toLowerCase());
+    const polishedMarkdown = shouldPrependHook ? `**${polishedTitle}**\n\n${bodySource}` : bodySource;
+    polishedBlocks = parseContentBlocks(polishedMarkdown);
+    polishedMaxW = contentWidth;
+    polishedAreaH = Math.max(
+      220,
+      slideH - (46 + topSwitchOffset + authorOffset) - footerReserve - tagsReserve - 16
+    );
+
+    const rawMetaCardOffset = style.showRawMetadata ? 84 : 48;
+    rawMaxW = contentWidth;
+    rawAreaH = Math.max(
+      220,
+      slideH - (46 + topSwitchOffset + authorOffset + rawMetaCardOffset) - footerReserve - 16
+    );
+  } else {
+    const textMaxW = slideW - 200;
+    const topBlockEnd = style.showTopSwitchBar ? 142 : 52;
+    const footerY = slideH - 128;
+    const polishedCardTop = style.showAuthorHeader ? topBlockEnd + 144 : topBlockEnd;
+    const cardBottom = style.showSwipeButton ? footerY - 28 : slideH - 54;
+    const polishedCardH = cardBottom - polishedCardTop;
+    const tagsReserve = hasTags ? 42 : 0;
+    const titleH = polishedTitle ? 78 : 0;
+
+    polishedBlocks = parseContentBlocks(post.polishedContent || '(No polished content yet)');
+    polishedMaxW = textMaxW;
+    polishedAreaH = Math.max(200, polishedCardH - 84 - tagsReserve - titleH);
+
+    const rawCardH = cardBottom - topBlockEnd;
+    const rawHeaderOffset = style.showRawMetadata ? 194 : 122;
+    rawMaxW = textMaxW;
+    rawAreaH = Math.max(240, rawCardH - rawHeaderOffset - 26);
+  }
+
+  return {
+    polishedFontSize: findMaxFittingFontSize(
+      measureCtx,
+      polishedBlocks,
+      polishedMaxW,
+      polishedAreaH,
+      polishedBaseFont,
+      monoFont,
+      10,
+      72
+    ),
+    rawFontSize: findMaxFittingFontSize(
+      measureCtx,
+      rawBlocks,
+      rawMaxW,
+      rawAreaH,
+      rawBaseFont,
+      monoFont,
+      10,
+      72
+    ),
+  };
+}
+
+/**
+ * Generates an in-feed PDF Carousel for LinkedIn from the rendered slides,
+ * embedding an invisible selectable vector text layer over every slide.
  */
 export async function generateLinkedInCarouselPdf(
   post: PostData,
@@ -3486,6 +3795,12 @@ export async function generateLinkedInCarouselPdf(
     compress: true,
   });
 
+  doc.setProperties({
+    title: post.title?.trim() || 'Original Thinking Carousel',
+    author: post.authorName?.trim() || undefined,
+    creator: 'Original Thinking',
+  });
+
   slides.forEach((slide, index) => {
     if (index > 0) {
       doc.addPage([slide.width || slideW, slide.height || slideH], 'portrait');
@@ -3500,6 +3815,24 @@ export async function generateLinkedInCarouselPdf(
       undefined,
       'FAST'
     );
+
+    if (slide.textSpans && slide.textSpans.length > 0) {
+      for (const span of slide.textSpans) {
+        if (!span.text.trim()) continue;
+        doc.setFont(span.fontFamily, span.fontStyle);
+        doc.setFontSize(span.fontSize);
+        const pdfWidth = doc.getTextWidth(span.text);
+        const horizontalScale =
+          pdfWidth > 0 && span.width > 0
+            ? Math.max(0.55, Math.min(1.5, span.width / pdfWidth))
+            : 1;
+        doc.text(span.text, span.x, span.y, {
+          renderingMode: 'invisible',
+          baseline: 'alphabetic',
+          horizontalScale,
+        });
+      }
+    }
   });
 
   const safeId = (post.id || 'original-thinking').replace(/[^a-zA-Z0-9_-]/g, '-');
