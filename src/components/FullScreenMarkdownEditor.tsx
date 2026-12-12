@@ -25,6 +25,7 @@ interface FullScreenMarkdownEditorProps {
   onChange: (updated: Partial<PostData>) => void;
   onSwitchPane: (pane: ExpandedPane) => void;
   onClose: () => void;
+  isGitHubConnected?: boolean;
 }
 
 interface SlashCommandOption {
@@ -511,6 +512,7 @@ export const FullScreenMarkdownEditor: React.FC<FullScreenMarkdownEditorProps> =
   onChange,
   onSwitchPane,
   onClose,
+  isGitHubConnected = false,
 }) => {
   const isRawPane = pane === 'raw';
   const activeMarkdown = isRawPane ? post.rawContent : post.polishedContent;
@@ -1180,52 +1182,56 @@ export const FullScreenMarkdownEditor: React.FC<FullScreenMarkdownEditorProps> =
           }`}
         >
           {/* Page Title & Metadata Header */}
-          <div className="space-y-3 pb-5 border-b border-stone-200/80 shrink-0">
-            <input
-              aria-label="Post title"
-              type="text"
-              value={post.title}
-              onChange={(e) => onChange({ title: e.target.value })}
-              placeholder="Untitled post..."
-              className="w-full bg-transparent text-3xl sm:text-5xl font-extrabold tracking-tight text-stone-900 placeholder-stone-300 focus:outline-none leading-tight"
-            />
+          {(isGitHubConnected || isRawPane) && (
+            <div className="space-y-3 pb-5 border-b border-stone-200/80 shrink-0">
+              {isGitHubConnected && (
+                <input
+                  aria-label="Post title"
+                  type="text"
+                  value={post.title}
+                  onChange={(e) => onChange({ title: e.target.value })}
+                  placeholder="Untitled post..."
+                  className="w-full bg-transparent text-3xl sm:text-5xl font-extrabold tracking-tight text-stone-900 placeholder-stone-300 focus:outline-none leading-tight"
+                />
+              )}
 
-            {isRawPane && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100/50 border border-amber-200/80 min-w-0">
-                  <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
-                  <input
-                    aria-label="Origin note date and time"
-                    type="text"
-                    value={post.rawNoteDate}
-                    onChange={(e) => onChange({ rawNoteDate: e.target.value })}
-                    placeholder="Auto-set when you start writing..."
-                    className="w-full min-w-0 bg-transparent text-xs text-amber-950 placeholder-amber-700/50 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => onChange({ rawNoteDate: formatOriginTimestamp() })}
-                    title="Reset date & time to current time"
-                    aria-label="Reset origin note date and time to current time"
-                    className="p-1 rounded-md text-amber-700/75 hover:text-amber-950 hover:bg-amber-200/60 transition shrink-0"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
+              {isRawPane && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100/50 border border-amber-200/80 min-w-0">
+                    <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
+                    <input
+                      aria-label="Origin note date and time"
+                      type="text"
+                      value={post.rawNoteDate}
+                      onChange={(e) => onChange({ rawNoteDate: e.target.value })}
+                      placeholder="Auto-set when you start writing..."
+                      className="w-full min-w-0 bg-transparent text-xs text-amber-950 placeholder-amber-700/50 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => onChange({ rawNoteDate: formatOriginTimestamp() })}
+                      title="Reset date & time to current time"
+                      aria-label="Reset origin note date and time to current time"
+                      className="p-1 rounded-md text-amber-700/75 hover:text-amber-950 hover:bg-amber-200/60 transition shrink-0"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100/50 border border-amber-200/80">
+                    <MapPin className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
+                    <input
+                      aria-label="Origin note context"
+                      type="text"
+                      value={post.rawNoteContext}
+                      onChange={(e) => onChange({ rawNoteContext: e.target.value })}
+                      placeholder="Where / how this thought happened"
+                      className="w-full bg-transparent text-xs text-amber-950 placeholder-amber-700/50 focus:outline-none"
+                    />
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100/50 border border-amber-200/80">
-                  <MapPin className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
-                  <input
-                    aria-label="Origin note context"
-                    type="text"
-                    value={post.rawNoteContext}
-                    onChange={(e) => onChange({ rawNoteContext: e.target.value })}
-                    placeholder="Where / how this thought happened"
-                    className="w-full bg-transparent text-xs text-amber-950 placeholder-amber-700/50 focus:outline-none"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
           {/* EDITOR BODY */}
           {viewMode === 'rich' ? (

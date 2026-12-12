@@ -132,26 +132,28 @@ export const InputStudio: React.FC<InputStudioProps> = ({
         )}
       </div>
 
-      {/* Optional Post Title Bar (used for GitHub commit filename) */}
-      <div className="border border-stone-200 rounded-2xl bg-white px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3 shadow-sm">
-        <div className="flex items-center gap-2 shrink-0">
-          <FileText className="w-4 h-4 text-amber-600" aria-hidden="true" />
-          <label htmlFor="post-title-input" className="text-xs font-semibold text-stone-800">
-            Post Title <span className="text-stone-400 font-normal">(Optional)</span>
-          </label>
+      {/* Optional Post Title Bar (only shown when GitHub is connected for saving posts) */}
+      {isGitHubConnected && (
+        <div className="border border-stone-200 rounded-2xl bg-white px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3 shadow-sm">
+          <div className="flex items-center gap-2 shrink-0">
+            <FileText className="w-4 h-4 text-amber-600" aria-hidden="true" />
+            <label htmlFor="post-title-input" className="text-xs font-semibold text-stone-800">
+              Post Title <span className="text-stone-400 font-normal">(Optional)</span>
+            </label>
+          </div>
+          <input
+            id="post-title-input"
+            type="text"
+            value={post.title}
+            onChange={(e) => onChange({ title: e.target.value })}
+            placeholder="Optional title — used as the filename when committing to GitHub..."
+            className="flex-1 text-xs sm:text-sm bg-[#FCFBF8] border border-stone-200 rounded-xl px-3 py-1.5 text-stone-900 placeholder-stone-400 focus:outline-none focus:border-teal-600"
+          />
+          <div className="text-[11px] font-mono text-stone-600 bg-[#F4F1EA] border border-stone-200 px-2.5 py-1.5 rounded-lg shrink-0 truncate max-w-full sm:max-w-[240px]" title={`Target path: posts/${targetSlug}.md`}>
+            posts/<span className="text-teal-800 font-semibold">{targetSlug}</span>.md
+          </div>
         </div>
-        <input
-          id="post-title-input"
-          type="text"
-          value={post.title}
-          onChange={(e) => onChange({ title: e.target.value })}
-          placeholder="Optional title — used as the filename when committing to GitHub..."
-          className="flex-1 text-xs sm:text-sm bg-[#FCFBF8] border border-stone-200 rounded-xl px-3 py-1.5 text-stone-900 placeholder-stone-400 focus:outline-none focus:border-teal-600"
-        />
-        <div className="text-[11px] font-mono text-stone-600 bg-[#F4F1EA] border border-stone-200 px-2.5 py-1.5 rounded-lg shrink-0 truncate max-w-full sm:max-w-[240px]" title={`Target path: posts/${targetSlug}.md`}>
-          posts/<span className="text-teal-800 font-semibold">{targetSlug}</span>.md
-        </div>
-      </div>
+      )}
 
       {/* Two-Column Editor Studio */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -311,6 +313,7 @@ export const InputStudio: React.FC<InputStudioProps> = ({
             onChange={onChange}
             onSwitchPane={setExpandedPane}
             onClose={() => setExpandedPane(null)}
+            isGitHubConnected={isGitHubConnected}
           />
         </Suspense>
       )}
