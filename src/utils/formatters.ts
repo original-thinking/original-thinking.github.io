@@ -59,7 +59,7 @@ export function generateXThread(post: PostData): { tweet1: string; reply: string
   };
 }
 
-export function generateEmbedHtml(post: PostData, originUrl: string = 'https://originalthinking.app'): string {
+export function generateEmbedHtml(post: PostData, originUrl: string = 'https://original-thinking.space'): string {
   return `<!-- Original Thinking Embed: Interactive Dual-Layer Post -->
 <div style="max-width: 600px; margin: 0 auto; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.12);">
   <iframe 

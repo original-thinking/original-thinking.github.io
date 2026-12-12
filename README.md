@@ -49,7 +49,8 @@ git push -u origin main
 ### Step 3: Enable GitHub Pages in Repository Settings
 1. Go to your repository on GitHub: `https://github.com/original-thinking/<your-repo-name>/settings/pages`
 2. Under **Build and deployment** > **Source**, select **GitHub Actions**.
-3. That's it! Every push to `main` will automatically build and deploy the app to your GitHub Pages URL (`https://original-thinking.github.io` or `https://original-thinking.github.io/<repo-name>`).
+3. Under **Custom domain**, set `original-thinking.space` and enable **Enforce HTTPS** once DNS verifies.
+4. That's it! Every push to `main` will automatically build and deploy the app to `https://original-thinking.space` (with `https://original-thinking.github.io` redirecting automatically).
 
 ---
 

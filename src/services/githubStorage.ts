@@ -280,16 +280,26 @@ export function parseOwnerAndRepo(
 }
 
 /**
- * Strips legacy `/original-thinking` GitHub Pages project subpath and trailing `/index.html`
- * from shareable post URLs now that the site is hosted at the organization root.
+ * Normalizes shareable post URLs to the canonical `original-thinking.space` domain
+ * and strips legacy `/original-thinking` project subpaths and trailing `/index.html`.
  */
 export function normalizeShareablePostUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
   if (!trimmed) return '';
   try {
     const parsed = new URL(trimmed);
+    const isLegacyHost =
+      parsed.hostname === 'original-thinking.github.io' ||
+      parsed.hostname === 'www.original-thinking.space';
+
+    if (isLegacyHost) {
+      parsed.protocol = 'https:';
+      parsed.hostname = 'original-thinking.space';
+      parsed.port = '';
+    }
+
     if (
-      parsed.hostname === 'original-thinking.github.io' &&
+      (isLegacyHost || parsed.hostname === 'original-thinking.space') &&
       (parsed.pathname === '/original-thinking' ||
         parsed.pathname.startsWith('/original-thinking/'))
     ) {
@@ -316,7 +326,9 @@ export function buildShareablePostUrl(
     pathname = pathname.slice(0, -'index.html'.length) || '/';
   }
   if (
-    window.location.hostname === 'original-thinking.github.io' &&
+    (window.location.hostname === 'original-thinking.github.io' ||
+      window.location.hostname === 'original-thinking.space' ||
+      window.location.hostname === 'www.original-thinking.space') &&
     (pathname === '/original-thinking' || pathname.startsWith('/original-thinking/'))
   ) {
     pathname = pathname.replace(/^\/original-thinking(?=\/|$)/, '') || '/';
