@@ -5,6 +5,9 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+    -webkit-text-size-adjust: 100%;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -16,11 +19,30 @@
   body {
     @apply font-sans;
     line-height: 1.5;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+    touch-action: pan-y pinch-zoom;
   }
 
   :where(a:any-link, button, input, select, textarea):focus-visible {
     outline: 2px solid #0f766e;
     outline-offset: 2px;
+  }
+}
+
+/* Native-feeling horizontal scroll strips (keeps page wobble locked while strips swipe smoothly) */
+.scroll-strip-x {
+  touch-action: pan-x pan-y pinch-zoom;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Prevent mobile browsers from auto-zooming text inputs while preserving pinch-zoom */
+@media (max-width: 767px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):not([type="range"]):not(.text-3xl),
+  textarea,
+  select {
+    font-size: 16px;
   }
 }
 

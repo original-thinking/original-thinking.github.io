@@ -3,10 +3,15 @@ import {
   Minimize2, Sparkles, Brain, Bold, Italic,
   Strikethrough, Code, Link2, Heading1, Heading2, Heading3, List,
   ListOrdered, CheckSquare, Quote, Minus, FileCode2, Type,
-  Copy, Check, Clock, MapPin, HardDrive, Maximize, AlignCenter, RotateCcw
+  Copy, Check, Clock, MapPin, HardDrive, Maximize, AlignCenter, RotateCcw, TextSelect
 } from 'lucide-react';
 import { PostData } from '../types';
 import { formatOriginTimestamp } from '../utils/formatters';
+import {
+  copyTextToClipboard,
+  selectAllInTextarea,
+  selectAllInElement,
+} from '../utils/clipboard';
 import {
   BlockType,
   EditorBlock,
@@ -546,6 +551,35 @@ export const FullScreenMarkdownEditor: React.FC<FullScreenMarkdownEditorProps> =
   const pendingFocusRef = useRef<{ id: string; atStart: boolean } | null>(null);
   const lastSerializedRef = useRef<string>(activeMarkdown);
   const pageContainerRef = useRef<HTMLDivElement | null>(null);
+  const richBlocksRef = useRef<HTMLDivElement | null>(null);
+  const sourceTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [copiedDocument, setCopiedDocument] = useState(false);
+  const docCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (docCopyTimerRef.current) clearTimeout(docCopyTimerRef.current);
+    };
+  }, []);
+
+  const handleSelectAllPane = () => {
+    if (!activeMarkdown) return;
+    if (viewMode === 'source') {
+      selectAllInTextarea(sourceTextareaRef.current);
+    } else {
+      selectAllInElement(richBlocksRef.current);
+    }
+  };
+
+  const handleCopyPane = async () => {
+    if (!activeMarkdown) return;
+    const ok = await copyTextToClipboard(activeMarkdown);
+    if (ok) {
+      setCopiedDocument(true);
+      if (docCopyTimerRef.current) clearTimeout(docCopyTimerRef.current);
+      docCopyTimerRef.current = setTimeout(() => setCopiedDocument(false), 1800);
+    }
+  };
 
   const registerRef = useCallback((id: string, el: HTMLElement | null) => {
     if (el) {
@@ -987,7 +1021,7 @@ export const FullScreenMarkdownEditor: React.FC<FullScreenMarkdownEditorProps> =
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex flex-col font-sans ${
+      className={`fixed inset-0 z-50 flex flex-col font-sans overflow-x-clip ${
         isRawPane ? 'bg-[#FBF7EC] text-stone-900' : 'bg-[#FCFBF8] text-stone-900'
       }`}
       role="dialog"
@@ -1031,8 +1065,8 @@ export const FullScreenMarkdownEditor: React.FC<FullScreenMarkdownEditorProps> =
           </span>
         </div>
 
-        {/* Center/Right: Mode toggle, width toggle & Exit */}
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        {/* Center/Right: Mode toggle, width toggle, Select All / Copy & Exit */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setCanvasWidth((prev) => (prev === 'readable' ? 'wide' : 'readable'))}
@@ -1052,6 +1086,38 @@ export const FullScreenMarkdownEditor: React.FC<FullScreenMarkdownEditorProps> =
             )}
           </button>
 
+          <div className="inline-flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={handleSelectAllPane}
+              disabled={!activeMarkdown}
+              title={`Select all text in ${isRawPane ? 'Original Human Thinking' : 'AI Polished Post'}`}
+              aria-label={`Select all text in ${isRawPane ? 'Original Human Thinking' : 'AI Polished Post'}`}
+              className="min-h-[34px] w-[34px] rounded-xl bg-[#F4F1EA] hover:bg-stone-200/70 border border-stone-200 text-stone-700 hover:text-stone-950 inline-flex items-center justify-center transition disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <TextSelect className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopyPane}
+              disabled={!activeMarkdown}
+              title={copiedDocument ? 'Copied!' : `Copy all text from ${isRawPane ? 'Original Human Thinking' : 'AI Polished Post'}`}
+              aria-label={copiedDocument ? 'Copied pane text' : `Copy all text from ${isRawPane ? 'Original Human Thinking' : 'AI Polished Post'}`}
+              className={`min-h-[34px] w-[34px] rounded-xl border inline-flex items-center justify-center transition disabled:opacity-40 disabled:cursor-not-allowed ${
+                copiedDocument
+                  ? 'bg-teal-700 border-teal-700 text-white'
+                  : 'bg-[#F4F1EA] hover:bg-stone-200/70 border-stone-200 text-stone-700 hover:text-stone-950'
+              }`}
+            >
+              {copiedDocument ? (
+                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+
           <div className="inline-flex p-0.5 rounded-xl bg-[#F4F1EA] border border-stone-200 text-xs">
             <button
               type="button"
@@ -1061,27 +1127,29 @@ export const FullScreenMarkdownEditor: React.FC<FullScreenMarkdownEditorProps> =
                 }
                 setViewMode('rich');
               }}
-              className={`px-2.5 py-1 rounded-lg font-semibold transition ${
+              className={`px-2 sm:px-2.5 py-1 rounded-lg font-semibold transition ${
                 viewMode === 'rich' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600 hover:text-stone-900'
               }`}
             >
-              Rich Editor
+              <span className="sm:hidden">Rich</span>
+              <span className="hidden sm:inline">Rich Editor</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode('source')}
-              className={`px-2.5 py-1 rounded-lg font-semibold transition ${
+              className={`px-2 sm:px-2.5 py-1 rounded-lg font-semibold transition ${
                 viewMode === 'source' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600 hover:text-stone-900'
               }`}
             >
-              Markdown
+              <span className="sm:hidden">MD</span>
+              <span className="hidden sm:inline">Markdown</span>
             </button>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[36px] px-3 sm:px-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition shadow-sm"
+            className="min-h-[36px] px-2.5 sm:px-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition shadow-sm"
             title="Exit full-screen editor (Esc)"
           >
             <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1167,7 +1235,7 @@ export const FullScreenMarkdownEditor: React.FC<FullScreenMarkdownEditorProps> =
       {/* MAIN DOCUMENT CANVAS */}
       <div
         ref={pageContainerRef}
-        className="flex-1 overflow-y-auto flex flex-col"
+        className="flex-1 overflow-y-auto overflow-x-clip overscroll-contain flex flex-col"
         onClick={(e) => {
           if (e.target === pageContainerRef.current && viewMode === 'rich' && blocks.length > 0) {
             const last = blocks[blocks.length - 1];
@@ -1217,7 +1285,7 @@ export const FullScreenMarkdownEditor: React.FC<FullScreenMarkdownEditorProps> =
                       <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
-                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100/50 border border-amber-200/80">
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100/50 border border-amber-200/80 min-w-0">
                     <MapPin className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
                     <input
                       aria-label="Origin note context"
@@ -1225,7 +1293,7 @@ export const FullScreenMarkdownEditor: React.FC<FullScreenMarkdownEditorProps> =
                       value={post.rawNoteContext}
                       onChange={(e) => onChange({ rawNoteContext: e.target.value })}
                       placeholder="Where / how this thought happened"
-                      className="w-full bg-transparent text-xs text-amber-950 placeholder-amber-700/50 focus:outline-none"
+                      className="w-full min-w-0 bg-transparent text-xs text-amber-950 placeholder-amber-700/50 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -1235,116 +1303,118 @@ export const FullScreenMarkdownEditor: React.FC<FullScreenMarkdownEditorProps> =
 
           {/* EDITOR BODY */}
           {viewMode === 'rich' ? (
-            <div className="space-y-2 pb-24 flex-1">
-              {blocks.map((block, index) => {
-                if (block.type === 'numbered') {
-                  numberedRun = index > 0 && blocks[index - 1].type === 'numbered' ? numberedRun + 1 : 1;
-                } else {
-                  numberedRun = 0;
-                }
+            <div className="pb-24 flex-1 flex flex-col">
+              <div ref={richBlocksRef} className="space-y-2">
+                {blocks.map((block, index) => {
+                  if (block.type === 'numbered') {
+                    numberedRun = index > 0 && blocks[index - 1].type === 'numbered' ? numberedRun + 1 : 1;
+                  } else {
+                    numberedRun = 0;
+                  }
 
-                return (
-                  <div
-                    key={block.id}
-                    className="group relative flex items-start rounded-xl py-0.5 transition"
-                  >
-                    {/* Block Body */}
-                    {block.type === 'divider' ? (
-                      <div className="flex-1 py-4 flex items-center gap-2">
-                        <hr className="flex-1 border-stone-300" />
-                        <button
-                          type="button"
-                          onClick={() => deleteBlock(block.id)}
-                          className="opacity-0 group-hover:opacity-100 text-[11px] text-stone-400 hover:text-red-600 px-1.5 py-0.5 rounded transition"
-                          title="Remove divider"
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    ) : block.type === 'code' ? (
-                      <div className="flex-1 rounded-xl bg-[#17191C] text-stone-100 border border-stone-800 overflow-hidden my-1.5">
-                        <div className="px-3.5 py-2 bg-stone-900 border-b border-stone-800 flex items-center justify-between gap-2">
-                          <input
-                            aria-label="Code language"
-                            type="text"
-                            value={block.language || ''}
-                            onChange={(e) => {
-                              const next = blocks.map((b) =>
-                                b.id === block.id ? { ...b, language: e.target.value } : b
-                              );
-                              commitBlocks(next);
-                            }}
-                            placeholder="plain text"
-                            className="bg-transparent text-xs font-mono text-amber-300 placeholder-stone-500 focus:outline-none w-36"
-                          />
+                  return (
+                    <div
+                      key={block.id}
+                      className="group relative flex items-start rounded-xl py-0.5 transition"
+                    >
+                      {/* Block Body */}
+                      {block.type === 'divider' ? (
+                        <div className="flex-1 py-4 flex items-center gap-2">
+                          <hr className="flex-1 border-stone-300" />
                           <button
                             type="button"
-                            onClick={() => {
-                              navigator.clipboard.writeText(block.content);
-                              setCopiedCodeId(block.id);
-                              setTimeout(() => setCopiedCodeId(null), 1500);
-                            }}
-                            className="text-xs text-stone-400 hover:text-white inline-flex items-center gap-1"
+                            onClick={() => deleteBlock(block.id)}
+                            className="opacity-0 group-hover:opacity-100 text-[11px] text-stone-400 hover:text-red-600 px-1.5 py-0.5 rounded transition"
+                            title="Remove divider"
                           >
-                            {copiedCodeId === block.id ? (
-                              <>
-                                <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-                                <span>Copied</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>Copy</span>
-                              </>
-                            )}
+                            Remove
                           </button>
                         </div>
-                        <textarea
-                          ref={(el) => registerRef(block.id, el)}
-                          aria-label="Code block content"
-                          value={block.content}
-                          onFocus={() => setFocusedBlockId(block.id)}
-                          onChange={(e) => handleUpdateContent(block.id, e.target.value)}
-                          placeholder="// Write or paste code..."
-                          rows={Math.max(3, block.content.split('\n').length)}
-                          className="w-full p-4 bg-transparent font-mono text-sm text-stone-100 placeholder-stone-500 focus:outline-none resize-y"
+                      ) : block.type === 'code' ? (
+                        <div className="flex-1 rounded-xl bg-[#17191C] text-stone-100 border border-stone-800 overflow-hidden my-1.5">
+                          <div className="px-3.5 py-2 bg-stone-900 border-b border-stone-800 flex items-center justify-between gap-2">
+                            <input
+                              aria-label="Code language"
+                              type="text"
+                              value={block.language || ''}
+                              onChange={(e) => {
+                                const next = blocks.map((b) =>
+                                  b.id === block.id ? { ...b, language: e.target.value } : b
+                                );
+                                commitBlocks(next);
+                              }}
+                              placeholder="plain text"
+                              className="bg-transparent text-xs font-mono text-amber-300 placeholder-stone-500 focus:outline-none w-36"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(block.content);
+                                setCopiedCodeId(block.id);
+                                setTimeout(() => setCopiedCodeId(null), 1500);
+                              }}
+                              className="text-xs text-stone-400 hover:text-white inline-flex items-center gap-1"
+                            >
+                              {copiedCodeId === block.id ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                                  <span>Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Copy</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                          <textarea
+                            ref={(el) => registerRef(block.id, el)}
+                            aria-label="Code block content"
+                            value={block.content}
+                            onFocus={() => setFocusedBlockId(block.id)}
+                            onChange={(e) => handleUpdateContent(block.id, e.target.value)}
+                            placeholder="// Write or paste code..."
+                            rows={Math.max(3, block.content.split('\n').length)}
+                            className="w-full p-4 bg-transparent font-mono text-sm text-stone-100 placeholder-stone-500 focus:outline-none resize-y"
+                          />
+                        </div>
+                      ) : (
+                        <RichTextBlockInput
+                          block={block}
+                          index={index}
+                          numberedIndex={numberedRun}
+                          isFocused={focusedBlockId === block.id}
+                          isRawPane={isRawPane}
+                          registerRef={registerRef}
+                          onFocusBlock={(id) => {
+                            setFocusedBlockId(id);
+                          }}
+                          onUpdateContent={handleUpdateContent}
+                          onConvertBlock={handleConvertBlock}
+                          onEnterKey={handleEnterKey}
+                          onBackspaceKey={handleBackspaceKey}
+                          onNavigateArrow={handleNavigateArrow}
+                          onPasteMultiLine={handlePasteMultiLine}
+                          onSlashQueryChange={(id, query, rect) => {
+                            if (!id || !rect) {
+                              setSlashState(null);
+                            } else {
+                              setSlashState({
+                                blockId: id,
+                                query,
+                                top: Math.min(window.innerHeight - 320, rect.bottom + 8),
+                                left: Math.max(16, Math.min(window.innerWidth - 300, rect.left)),
+                              });
+                            }
+                          }}
+                          onSlashKeyControl={handleSlashKeyControl}
                         />
-                      </div>
-                    ) : (
-                      <RichTextBlockInput
-                        block={block}
-                        index={index}
-                        numberedIndex={numberedRun}
-                        isFocused={focusedBlockId === block.id}
-                        isRawPane={isRawPane}
-                        registerRef={registerRef}
-                        onFocusBlock={(id) => {
-                          setFocusedBlockId(id);
-                        }}
-                        onUpdateContent={handleUpdateContent}
-                        onConvertBlock={handleConvertBlock}
-                        onEnterKey={handleEnterKey}
-                        onBackspaceKey={handleBackspaceKey}
-                        onNavigateArrow={handleNavigateArrow}
-                        onPasteMultiLine={handlePasteMultiLine}
-                        onSlashQueryChange={(id, query, rect) => {
-                          if (!id || !rect) {
-                            setSlashState(null);
-                          } else {
-                            setSlashState({
-                              blockId: id,
-                              query,
-                              top: Math.min(window.innerHeight - 320, rect.bottom + 8),
-                              left: Math.max(16, Math.min(window.innerWidth - 300, rect.left)),
-                            });
-                          }
-                        }}
-                        onSlashKeyControl={handleSlashKeyControl}
-                      />
-                    )}
-                  </div>
-                );
-              })}
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
 
               {/* Quick bottom click-to-add / slash trigger area */}
               <button
@@ -1366,6 +1436,7 @@ export const FullScreenMarkdownEditor: React.FC<FullScreenMarkdownEditorProps> =
           ) : (
             <div className="flex-1 flex flex-col pb-12">
               <textarea
+                ref={sourceTextareaRef}
                 aria-label="Raw Markdown source"
                 value={activeMarkdown}
                 onChange={(e) => {
@@ -1374,7 +1445,7 @@ export const FullScreenMarkdownEditor: React.FC<FullScreenMarkdownEditorProps> =
                   onChange(isRawPane ? { rawContent: nextMd } : { polishedContent: nextMd });
                 }}
                 placeholder="Start writing in Markdown..."
-                className="w-full flex-1 min-h-[65vh] bg-transparent font-mono text-[15px] sm:text-base leading-[1.85] text-stone-900 placeholder-stone-400 focus:outline-none resize-none"
+                className="w-full flex-1 min-h-[65vh] bg-transparent font-mono text-base leading-[1.85] text-stone-900 placeholder-stone-400 focus:outline-none resize-none"
               />
             </div>
           )}

@@ -538,7 +538,7 @@ export const App: React.FC = () => {
           onEnterStudio={enterStudio}
         />
       ) : (
-        <div className="min-h-screen bg-[#FCFBF8] text-stone-900 flex flex-col font-sans">
+        <div className="min-h-screen bg-[#FCFBF8] text-stone-900 flex flex-col font-sans overflow-x-clip">
           
           {/* Top Navigation */}
           <Navbar

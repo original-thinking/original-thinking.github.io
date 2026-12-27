@@ -138,7 +138,7 @@ export const HeroScenarioCarousel: React.FC<HeroScenarioCarouselProps> = ({ onEn
         <div
           role="tablist"
           aria-label="Showcase scenarios"
-          className="flex items-center gap-1.5 overflow-x-auto flex-nowrap pb-0.5 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]"
+          className="flex items-center gap-1.5 overflow-x-auto flex-nowrap pb-0.5 scroll-strip-x [&::-webkit-scrollbar]:hidden [scrollbar-width:none]"
         >
           {HERO_SCENARIOS.map((item, idx) => {
             const active = idx === scenarioIdx;

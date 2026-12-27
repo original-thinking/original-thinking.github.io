@@ -1,11 +1,13 @@
-import React, { useState, lazy, Suspense } from 'react';
+import React, { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import {
   Sparkles, Brain, Clock, MapPin, RotateCcw,
-  ChevronDown, ChevronUp, FileText, HardDrive, Maximize2, Loader2
+  ChevronDown, ChevronUp, FileText, HardDrive, Maximize2, Loader2,
+  Copy, Check, TextSelect
 } from 'lucide-react';
 import { PostData } from '../types';
 import { getDefaultPostSlug } from '../services/githubStorage';
 import { formatOriginTimestamp } from '../utils/formatters';
+import { copyTextToClipboard, selectAllInTextarea } from '../utils/clipboard';
 import type { ExpandedPane } from './FullScreenMarkdownEditor';
 
 const FullScreenMarkdownEditor = lazy(() =>
@@ -29,6 +31,86 @@ export const InputStudio: React.FC<InputStudioProps> = ({
 }) => {
   const [showAuthorSettings, setShowAuthorSettings] = useState(false);
   const [expandedPane, setExpandedPane] = useState<ExpandedPane | null>(null);
+  const [copiedPane, setCopiedPane] = useState<ExpandedPane | null>(null);
+
+  const polishedTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const rawTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleCopyPane = async (pane: ExpandedPane) => {
+    const content = pane === 'polished' ? post.polishedContent : post.rawContent;
+    if (!content) return;
+    const ok = await copyTextToClipboard(content);
+    if (ok) {
+      setCopiedPane(pane);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedPane(null), 1800);
+    }
+  };
+
+  const renderPaneActions = (
+    pane: ExpandedPane,
+    label: string,
+    hasContent: boolean,
+    textareaRef: React.RefObject<HTMLTextAreaElement | null>
+  ) => {
+    const isRaw = pane === 'raw';
+    const isCopied = copiedPane === pane;
+    const btnBase = isRaw
+      ? 'bg-amber-100/70 hover:bg-amber-200/70 border-amber-200 hover:border-amber-300 text-amber-950'
+      : 'bg-[#F4F1EA] hover:bg-teal-50 border-stone-200 hover:border-teal-300 text-stone-700 hover:text-teal-800';
+
+    return (
+      <div className="inline-flex items-center gap-1 shrink-0">
+        <button
+          type="button"
+          onClick={() => selectAllInTextarea(textareaRef.current)}
+          disabled={!hasContent}
+          title={`Select all text in ${label}`}
+          aria-label={`Select all text in ${label}`}
+          className={`min-h-[32px] w-8 rounded-lg border inline-flex items-center justify-center transition disabled:opacity-40 disabled:cursor-not-allowed ${btnBase}`}
+        >
+          <TextSelect className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleCopyPane(pane)}
+          disabled={!hasContent}
+          title={isCopied ? 'Copied!' : `Copy all text from ${label}`}
+          aria-label={isCopied ? `Copied ${label}` : `Copy all text from ${label}`}
+          className={`min-h-[32px] w-8 rounded-lg border inline-flex items-center justify-center transition disabled:opacity-40 disabled:cursor-not-allowed ${
+            isCopied
+              ? 'bg-teal-700 border-teal-700 text-white'
+              : btnBase
+          }`}
+        >
+          {isCopied ? (
+            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+          ) : (
+            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setExpandedPane(pane)}
+          title={`Expand ${label} in full-screen rich Markdown editor`}
+          aria-label={`Expand ${label} to full-screen editor`}
+          className={`min-h-[32px] px-2 sm:px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 transition ${btnBase}`}
+        >
+          <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">Expand</span>
+        </button>
+      </div>
+    );
+  };
 
   const polishedCharCount = post.polishedContent.length;
   const rawCharCount = post.rawContent.length;
@@ -159,7 +241,7 @@ export const InputStudio: React.FC<InputStudioProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         
         {/* COLUMN 1: AI POLISHED VERSION */}
-        <div className="flex flex-col bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-sm relative group focus-within:border-teal-600 transition">
+        <div className="flex flex-col min-w-0 bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-sm relative group focus-within:border-teal-600 transition">
           <div className="mb-1.5">
             <span className="block text-[9px] font-mono font-medium uppercase tracking-[0.2em] text-stone-400/75 select-none pointer-events-none">
               Left Pane
@@ -177,8 +259,8 @@ export const InputStudio: React.FC<InputStudioProps> = ({
                 <p className="text-[11px] text-stone-500 truncate">What audience sees first (LinkedIn / X format)</p>
               </div>
             </div>
-            <div className="flex items-center gap-2.5 shrink-0">
-              <div className="text-right">
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="text-right hidden min-[420px]:block">
                 <span className={`text-[11px] font-mono ${polishedCharCount > 3000 ? 'text-red-600 font-bold' : 'text-stone-600'}`}>
                   {polishedCharCount.toLocaleString()} / 3,000
                 </span>
@@ -186,31 +268,23 @@ export const InputStudio: React.FC<InputStudioProps> = ({
                   {polishedCharCount <= 280 ? `X: ${polishedCharCount}/280 · Fits Tweet` : 'LinkedIn / Thread'}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setExpandedPane('polished')}
-                title="Expand AI Polished Post in full-screen rich Markdown editor"
-                aria-label="Expand AI Polished Post to full-screen editor"
-                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#F4F1EA] hover:bg-teal-50 border border-stone-200 hover:border-teal-300 text-stone-700 hover:text-teal-800 text-[11px] font-semibold inline-flex items-center gap-1 transition"
-              >
-                <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Expand</span>
-              </button>
+              {renderPaneActions('polished', 'AI Polished Post', Boolean(post.polishedContent), polishedTextareaRef)}
             </div>
           </div>
 
           <textarea
+            ref={polishedTextareaRef}
             aria-label="AI Polished Post content"
             value={post.polishedContent}
             onChange={(e) => onChange({ polishedContent: e.target.value })}
             placeholder="Paste or write the polished, structured post here with hooks, bullet points, and conclusions..."
             rows={16}
-            className="w-full mt-3 flex-1 bg-transparent text-stone-900 text-sm leading-relaxed placeholder-stone-400 focus:outline-none resize-none font-sans"
+            className="w-full mt-3 flex-1 bg-transparent text-stone-900 text-base sm:text-sm leading-relaxed placeholder-stone-400 focus:outline-none resize-none font-sans"
           />
         </div>
 
         {/* COLUMN 2: ORIGINAL HUMAN THINKING */}
-        <div className="flex flex-col bg-[#FBF7EC] border border-amber-200/80 rounded-2xl p-4 sm:p-5 shadow-sm relative group focus-within:border-amber-500 transition">
+        <div className="flex flex-col min-w-0 bg-[#FBF7EC] border border-amber-200/80 rounded-2xl p-4 sm:p-5 shadow-sm relative group focus-within:border-amber-500 transition">
           <div className="mb-1.5">
             <span className="block text-[9px] font-mono font-medium uppercase tracking-[0.2em] text-amber-800/45 select-none pointer-events-none">
               Right Pane
@@ -228,8 +302,8 @@ export const InputStudio: React.FC<InputStudioProps> = ({
                 <p className="text-[11px] text-amber-900/75 truncate">Raw notes, mind maps, drafts, voice transcripts &amp; resources</p>
               </div>
             </div>
-            <div className="flex items-center gap-2.5 shrink-0">
-              <div className="text-right">
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="text-right hidden min-[420px]:block">
                 <span className="text-[11px] font-mono font-semibold text-amber-800">
                   {rawCharCount} chars
                 </span>
@@ -237,16 +311,7 @@ export const InputStudio: React.FC<InputStudioProps> = ({
                   Unedited draft
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setExpandedPane('raw')}
-                title="Expand Original Human Thinking in full-screen rich Markdown editor"
-                aria-label="Expand Original Human Thinking to full-screen editor"
-                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-amber-100/70 hover:bg-amber-200/70 border border-amber-200 hover:border-amber-300 text-amber-950 text-[11px] font-semibold inline-flex items-center gap-1 transition"
-              >
-                <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Expand</span>
-              </button>
+              {renderPaneActions('raw', 'Original Human Thinking', Boolean(post.rawContent), rawTextareaRef)}
             </div>
           </div>
 
@@ -272,7 +337,7 @@ export const InputStudio: React.FC<InputStudioProps> = ({
                 <RotateCcw className="w-3 h-3" aria-hidden="true" />
               </button>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
               <MapPin className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
               <input
                 aria-label="Origin note context"
@@ -280,18 +345,19 @@ export const InputStudio: React.FC<InputStudioProps> = ({
                 value={post.rawNoteContext}
                 onChange={(e) => onChange({ rawNoteContext: e.target.value })}
                 placeholder="Context (e.g. Scrawled in Notes after incident)"
-                className="text-[11px] bg-transparent text-amber-950 placeholder-amber-700/50 focus:outline-none w-full"
+                className="text-[11px] bg-transparent text-amber-950 placeholder-amber-700/50 focus:outline-none w-full min-w-0"
               />
             </div>
           </div>
 
           <textarea
+            ref={rawTextareaRef}
             aria-label="Original Human Thinking raw content"
             value={post.rawContent}
             onChange={(e) => onChange({ rawContent: e.target.value })}
             placeholder="Pour your raw thoughts here without editing. Voice transcripts, messy bullet points, mind maps, links, frustrations, actual metrics..."
             rows={14}
-            className="w-full mt-3 flex-1 bg-transparent text-stone-900 text-sm leading-relaxed placeholder-stone-400 focus:outline-none resize-none font-mono"
+            className="w-full mt-3 flex-1 bg-transparent text-stone-900 text-base sm:text-sm leading-relaxed placeholder-stone-400 focus:outline-none resize-none font-mono"
           />
         </div>
 

@@ -389,7 +389,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <div className="rounded-2xl border border-stone-200 bg-[#F4F1EA] p-3 sm:p-3.5 space-y-2.5">
                 {/* Preview Top Bar: Slide Pills + X Ratio/Mode Controls */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap min-w-0 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
+                  <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap min-w-0 scroll-strip-x [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
                     {previewSlides.map((slide, idx) => (
                       <button
                         key={slide.pageNumber}
@@ -596,7 +596,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 w-12 shrink-0">
                           Theme
                         </span>
-                        <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap min-w-0 flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
+                        <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap min-w-0 scroll-strip-x flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
                           {(Object.keys(CAROUSEL_THEMES) as CarouselThemeId[]).map((themeKey) => {
                             const t = CAROUSEL_THEMES[themeKey];
                             const isSelected = carouselStyle.themeId === themeKey;
@@ -666,7 +666,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                           <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 w-12 shrink-0">
                             Border
                           </span>
-                          <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap min-w-0 flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
+                          <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap min-w-0 scroll-strip-x flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
                             {/* Dark / Light Card Surface Switch */}
                             <div className="inline-flex p-0.5 rounded-lg bg-[#F4F1EA] border border-stone-200 shrink-0">
                               {(['dark', 'light'] as const).map((surface) => (
@@ -749,7 +749,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                           <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 w-12 shrink-0">
                             Mode
                           </span>
-                          <div className="flex items-center gap-2 overflow-x-auto flex-nowrap min-w-0 flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
+                          <div className="flex items-center gap-2 overflow-x-auto flex-nowrap min-w-0 scroll-strip-x flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
                             <div className="inline-flex p-0.5 rounded-lg bg-[#F4F1EA] border border-stone-200 shrink-0">
                               {(['light', 'dark'] as const).map((surface) => (
                                 <button
@@ -799,7 +799,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 w-12 shrink-0">
                           Include
                         </span>
-                        <div className="flex items-center gap-1 overflow-x-auto flex-nowrap min-w-0 flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
+                        <div className="flex items-center gap-1 overflow-x-auto flex-nowrap min-w-0 scroll-strip-x flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
                           {includeToggleItems.map((item) => {
                             const enabled = carouselStyle[item.key];
                             return (
@@ -827,7 +827,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                           <SlidersHorizontal className="w-2.5 h-2.5" aria-hidden="true" />
                           <span>Look</span>
                         </span>
-                        <div className="flex items-center gap-1 overflow-x-auto flex-nowrap min-w-0 flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
+                        <div className="flex items-center gap-1 overflow-x-auto flex-nowrap min-w-0 scroll-strip-x flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
                           <div className="inline-flex p-0.5 rounded-lg bg-[#F4F1EA] border border-stone-200 shrink-0">
                             {(['dots', 'grid', 'clean'] as const).map((tex) => (
                               <button
@@ -871,7 +871,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 w-12 shrink-0">
                           Align
                         </span>
-                        <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap min-w-0 flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
+                        <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap min-w-0 scroll-strip-x flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
                           <div
                             className="inline-flex p-0.5 rounded-lg bg-[#F4F1EA] border border-stone-200 shrink-0"
                             role="group"
@@ -927,7 +927,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 w-12 shrink-0">
                           Type
                         </span>
-                        <div className="flex items-center gap-2 overflow-x-auto flex-nowrap min-w-0 flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
+                        <div className="flex items-center gap-2 overflow-x-auto flex-nowrap min-w-0 scroll-strip-x flex-1 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
                           {([
                             { label: 'Polished', paneKey: 'polished', fontKey: 'polishedFont', sizeKey: 'polishedFontSize', basePx: 26 },
                             { label: 'Human', paneKey: 'raw', fontKey: 'rawFont', sizeKey: 'rawFontSize', basePx: 22 },
